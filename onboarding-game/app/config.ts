@@ -32,6 +32,11 @@ export const API_BASE_URL = RAW_API_URL.replace(/\/+$/, "");
 // Alias retrocompatible para el código que ya importaba API_URL.
 export const API_URL = API_BASE_URL;
 
+// Onboarding de pruebas: sus jugadores tienen todas las islas y niveles abiertos,
+// pueden repetir cualquier nivel y nada de lo que juegan se guarda en el servidor
+// (ver modo pruebas en reintentoNivel.ts). No usar este número para un grupo real.
+export const ONBOARDING_PRUEBAS = 404;
+
 // ================================
 // CONFIGURACIÓN DE ESCALA (TABLET)
 // ================================

@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE_URL } from "./config";
-import { intentarConsumirReintento, sincronizarProgresoIsla } from "./reintentoNivel";
+import { intentarConsumirReintento, sincronizarProgresoIsla, usePerfilPruebas } from "./reintentoNivel";
 import { useToast } from "./Toast";
 
 /* ===== helper ===== */
@@ -300,7 +300,9 @@ export default function IntroduccionAGP() {
   /* ============================
      PROGRESO EFECTIVO
      ============================ */
+  const pruebas = usePerfilPruebas();
   const progresoNivelEfectivo = useMemo(() => {
+    if (pruebas) return 6; // onboarding de pruebas: todos los niveles abiertos
     const localByDone =
       socialDoneLocal      ? 5
       : recordemosDoneLocal ? 4
@@ -313,7 +315,7 @@ export default function IntroduccionAGP() {
 
     console.log("🎯 HSE: Progreso efectivo:", { localByDone, localUnlock, effective });
     return effective;
-  }, [visualDoneLocal, lecturaDoneLocal, recordemosDoneLocal, socialDoneLocal, lecturaUnlockedLocal]);
+  }, [pruebas, visualDoneLocal, lecturaDoneLocal, recordemosDoneLocal, socialDoneLocal, lecturaUnlockedLocal]);
 
   /* ============================
      ON PRESS NIVEL

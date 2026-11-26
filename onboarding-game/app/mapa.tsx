@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE_URL } from "./config";
+import { usePerfilPruebas } from "./reintentoNivel";
 
 const botonVolver = require("../assets/botonmapa.png");
 
@@ -173,7 +174,9 @@ export default function MapaScreen() {
     }, [cargarIslas])
   );
 
+  const pruebas = usePerfilPruebas();
   const islaActiva = (id: number) => {
+    if (pruebas) return true; // onboarding de pruebas: todas las islas
     const isla = estadoIslas.find((i) => i.id === id);
     return isla ? isla.activa : false;
   };

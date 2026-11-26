@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE_URL } from "./config";
-import { intentarConsumirReintento, sincronizarProgresoIsla } from "./reintentoNivel";
+import { intentarConsumirReintento, sincronizarProgresoIsla, usePerfilPruebas } from "./reintentoNivel";
 import { useToast } from "./Toast";
 
 async function apiJson(url: string, options?: RequestInit) {
@@ -108,7 +108,7 @@ export default function Metrologia() {
   const subislas = [
     { id: 1, img: require("../assets/islas/introduccion/visual1.png"),     top: 0.3,  left: 0.04, width: 450, height: 350, screen: "/nivelvisual6" },
     { id: 2, img: require("../assets/islas/introduccion/lectura1.png"),    top: 0.3,  left: 0.23, width: 450, height: 350, screen: "/nivellectura6" },
-    { id: 3, img: require("../assets/islas/introduccion/cerebro1.png"),    top: 0.3,  left: 0.42, width: 450, height: 350, screen: "/nivelcerebro8" },
+    { id: 3, img: require("../assets/islas/introduccion/cerebro1.png"),    top: 0.3,  left: 0.42, width: 450, height: 350, screen: "/nivelcerebro6" },
     { id: 4, img: require("../assets/islas/introduccion/social1.png"),     top: 0.3,  left: 0.6,  width: 450, height: 350, screen: "/nivelsocial6" },
     { id: 5, img: require("../assets/islas/introduccion/evaluacion1.png"), top: 0.3,  left: 0.8,  width: 450, height: 350, screen: "/evaluacionFinal6" },
   ];
@@ -254,7 +254,9 @@ export default function Metrologia() {
   );
 
   /* ── PROGRESO EFECTIVO ── */
+  const pruebas = usePerfilPruebas();
   const progresoNivelEfectivo = useMemo(() => {
+    if (pruebas) return 6; // onboarding de pruebas: todos los niveles abiertos
     const localByDone =
       evaluacionDoneLocal   ? 6
       : socialDoneLocal     ? 5
@@ -268,7 +270,7 @@ export default function Metrologia() {
 
     console.log("🎯 Isla8: Progreso efectivo:", { localByDone, localUnlock, effective });
     return effective;
-  }, [
+  }, [pruebas, 
     visualDoneLocal,
     lecturaDoneLocal,
     recordemosDoneLocal,

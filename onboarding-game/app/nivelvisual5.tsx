@@ -170,8 +170,8 @@ const ZONE_CARDS: ZoneCard[] = [
     image: require("../assets/Otroszona.png"),
     vidrio: "Otros (PBS Defense)",
     question: "El defecto está en el área central del PBS Defense. ¿Qué zona es?",
-    correctZone: "A",
-    hint: "Zona A — criticidad alta: área central del PBS Defense",
+    correctZone: "B",
+    hint: "Zona B — criticidad media en PBS Defense",
   },
 ];
 

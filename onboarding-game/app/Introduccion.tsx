@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE_URL } from "./config";
-import { intentarConsumirReintento } from "./reintentoNivel";
+import { intentarConsumirReintento, usePerfilPruebas } from "./reintentoNivel";
 import { useToast } from "./Toast";
 
 /* ===== helper ===== */
@@ -486,7 +486,9 @@ export default function IntroduccionAGP() {
   // contador GLOBAL entre las 9 islas (ver getEstadoIslasPorUsuario en el
   // backend) - usarlo aqui desbloqueaba de una todos los niveles de esta
   // isla en cuanto el usuario avanzaba en CUALQUIER otra isla.
+  const pruebas = usePerfilPruebas();
   const progresoNivelEfectivo = useMemo(() => {
+    if (pruebas) return 6; // onboarding de pruebas: todos los niveles abiertos
     // visualDone -> desbloquea 2
     // lecturaDone -> desbloquea 3
     // recordemosDone -> desbloquea 4
@@ -507,7 +509,7 @@ export default function IntroduccionAGP() {
     const effective = Math.max(localByDone, localUnlock);
     console.log("🎯 Progreso efectivo:", { localByDone, localUnlock, effective });
     return effective;
-  }, [
+  }, [pruebas, 
     visualDoneLocal,
     lecturaDoneLocal,
     recordemosDoneLocal,

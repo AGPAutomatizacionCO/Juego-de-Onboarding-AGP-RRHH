@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE_URL } from "./config";
-import { intentarConsumirReintento, sincronizarProgresoIsla } from "./reintentoNivel";
+import { intentarConsumirReintento, sincronizarProgresoIsla, usePerfilPruebas } from "./reintentoNivel";
 import { useToast } from "./Toast";
 
 async function apiJson(url: string, options?: RequestInit) {
@@ -250,7 +250,9 @@ export default function Calidad() {
   );
 
   /* ── PROGRESO EFECTIVO ── */
+  const pruebas = usePerfilPruebas();
   const progresoNivelEfectivo = useMemo(() => {
+    if (pruebas) return 6; // onboarding de pruebas: todos los niveles abiertos
     const localByDone =
       evaluacionDoneLocal   ? 6
       : socialDoneLocal     ? 5
@@ -264,7 +266,7 @@ export default function Calidad() {
 
     console.log("🎯 Isla7: Progreso efectivo:", { localByDone, localUnlock, effective });
     return effective;
-  }, [
+  }, [pruebas, 
     visualDoneLocal,
     lecturaDoneLocal,
     recordemosDoneLocal,

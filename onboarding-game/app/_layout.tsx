@@ -8,11 +8,13 @@ import * as Updates from "expo-updates";
 import { useEffect, useState } from "react";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { Dimensions } from "react-native";
+import { instalarModoPruebas } from "./reintentoNivel";
 
 const { width, height } = Dimensions.get("window");
 const isPhone = Math.min(width, height) < 600;
 
 SplashScreen.preventAutoHideAsync();
+instalarModoPruebas();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
