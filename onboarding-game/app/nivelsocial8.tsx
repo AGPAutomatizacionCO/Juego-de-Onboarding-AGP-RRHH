@@ -90,7 +90,7 @@ const PREGUNTAS_BASE: Pregunta[] = [
     titulo: "Pregunta 5",
     texto: "PC es la abreviatura utilizada para identificar el policarbonato.",
     opciones: ["VERDADERO", "FALSO"],
-    respuesta: "FALSO",
+    respuesta: "VERDADERO",
   },
   {
     id: 6,

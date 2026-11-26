@@ -51,17 +51,13 @@ Monorepo. Antes de investigar desde cero, lee esto y los dos docs referenciados 
 
 ## Cuentas de prueba
 
-- Cédula `1122334455` — usuarioKey 98, "PRUEBA CLAUDE QA". Sin progreso real,
-  usar para pruebas aisladas que no deban afectar datos de nadie.
-- Cédula `1070926304` — usuarioKey 88, "Bradly Martin". Cuenta real del usuario
-  con progreso real — no resetear ni tocar sin preguntar primero.
-- Admin de prueba: usuario/contraseña quedaron en manos del usuario (tabla
-  `dbo.Onboarding_Administrador`, columnas en texto plano — así ya funcionaba,
-  no se introdujo por esta sesión).
-- Cédulas `900000001`…`900000005` — usuarioKey 108, 109, 105, 106, 107, onboarding 99.
-  Perfiles de la prueba de la fila 17 (perfecto, pocos errores, justo en 70,
-  reprobado, repite niveles). Cédula `1410` (usuarioKey 112) y `1111` (113): pruebas
-  manuales del usuario. Se dejan por indicación del usuario.
+- 2026-11-23: antes del lanzamiento oficial se borraron TODOS los participantes y su
+  avance (`onboardingAGP-api/sql/2026-11-23_limpieza_lanzamiento.sql`, 118 usuarios).
+  Ya no existe ninguna cuenta de prueba de jugador; los USUARIO_KEY nuevos siguen
+  desde ~121 (DELETE, sin reiniciar identidad). Para probar, registrar una cédula nueva
+  y avisar al usuario, porque ahora todo dato es de producción real.
+- Admin: usuario/contraseña quedaron en manos del usuario (tabla
+  `dbo.Onboarding_Administrador`, columnas en texto plano — así ya funcionaba).
 
 ## Reglas aprendidas en esta sesión
 

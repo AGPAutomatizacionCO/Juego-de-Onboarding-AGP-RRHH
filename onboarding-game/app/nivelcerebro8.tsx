@@ -1,5 +1,5 @@
 /**
- * Nivel Recordemos — Sopa de letras (Lectura de Orden de Fabricación - Isla 7)
+ * Nivel Recordemos — Sopa de letras (Conceptos generales - se juega en la Isla 6, Metrología)
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -21,10 +21,10 @@ import { API_BASE_URL } from "./config";
 
 const API_BASE = API_BASE_URL;
 const API_URL  = `${API_BASE}/api`;
-const ISLA_KEY  = 7;   // ← Lectura OF
-const NIVEL_KEY = 33;  // ← Nivel Recordemos
+const ISLA_KEY  = 6;   // ← Metrología (repaso de Conceptos generales)
+const NIVEL_KEY = 28;  // ← Nivel Recordemos
 const COMPLETE_ENDPOINT = `/niveles/recordemos/${NIVEL_KEY}/resultado`;
-const RUTA_VOLVER = "/LecturaOF"; // ⚠️ ajusta al nombre real de tu archivo del mapa
+const RUTA_VOLVER = "/Metrologia";
 
 type Dir      = { dx: number; dy: number };
 type Coord    = { r: number; c: number };
@@ -393,7 +393,7 @@ export default function NivelCerebroLecturaOF() {
       await AsyncStorage.multiSet([
         [keyU(`isla${ISLA_KEY}_nivel${NIVEL_KEY}_recordemos_done`),  "true"],
         [keyU(`isla${ISLA_KEY}_nivel${NIVEL_KEY}_recordemos_score`), String(scorePct)],
-        [keyU(`isla${ISLA_KEY}_nivel34_social_unlocked`),            "true"],
+        [keyU(`isla${ISLA_KEY}_nivel29_social_unlocked`),            "true"],
       ]);
       await fetch(`${API_URL}${COMPLETE_ENDPOINT}`, {
         method: "POST",
@@ -416,9 +416,9 @@ export default function NivelCerebroLecturaOF() {
         {phase === "intro" && (
           <View style={st.introWrap}>
             <View style={st.introCard}>
-              <Text style={st.introH}>Nivel Recordemos – Lectura de OF</Text>
+              <Text style={st.introH}>Nivel Recordemos – Conceptos generales</Text>
               <Text style={st.introP}>
-                En este nivel reforzarás los conceptos clave de la lectura de la Orden de Fabricación.{"\n\n"}
+                En este nivel reforzarás los conceptos generales de las piezas.{"\n\n"}
                 Encuentra las palabras escondidas en la sopa de letras y relaciónalas con su significado.{"\n\n"}
                 Pueden aparecer en horizontal, vertical o diagonal, e incluso al revés. Usa tu memoria,
                 tus pistas 💡 y tu comprensión para conectar cada término con su concepto.

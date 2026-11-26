@@ -4,6 +4,7 @@ import {
   Animated,
   Dimensions,
   Image,
+  Platform,
   ImageBackground,
   StyleSheet,
   Text,
@@ -51,10 +52,18 @@ type ModuloClasificar = { tipo: "clasificar"; titulo: string; paneles: Panel[]; 
 type ModuloMemoria    = { tipo: "memoria";    titulo: string; libres: number; pares: ParColor[] };   // libres = errores que no cuestan vida
 // Zona = casilla de la imagen donde va un campo, en % del ancho/alto de la imagen.
 type Zona          = { id: string; texto: string; x: number; y: number; w: number; h: number };
-type ModuloUbicar  = { tipo: "ubicar"; titulo: string; imagen: any; aspecto: number; zonas: Zona[] };
+// Celda = valor impreso de la OF dibujado en código (en vez de imagen), mismas unidades que Zona.
+type Celda         = { texto: string; x: number; y: number; w: number; h: number; grande?: boolean; pesa?: boolean };
+type ModuloUbicar  = { tipo: "ubicar"; titulo: string; imagen?: any; celdas?: Celda[]; aspecto: number; zonas: Zona[] };
 type Modulo = ModuloClasificar | ModuloUbicar | ModuloMemoria;
 
 const f = (panel: string, texto: string): Ficha => ({ id: `${panel}-${texto}`, texto, panel });
+
+// Una fila del encabezado: 4 pares (etiqueta vacía + valor impreso).
+const COLS_ENCABEZADO = [[0, 12.56], [12.56, 31.9], [31.9, 39.4], [39.4, 54.76], [54.76, 64.76], [64.76, 75], [75, 87.56], [87.56, 100]];
+function celdasFila(y: number, h: number, valores: string[]): Celda[] {
+  return COLS_ENCABEZADO.map(([x0, x1], i) => ({ texto: i % 2 ? valores[(i - 1) / 2] : "", x: x0, y, w: x1 - x0, h }));
+}
 
 const MODULOS: Modulo[] = [
   {
@@ -80,8 +89,22 @@ const MODULOS: Modulo[] = [
     // sus campos. Imagen y casillas salen del PDF "Ejemplo OP con caja".
     tipo:    "ubicar",
     titulo:  "ENCABEZADO DE LA OF",
-    imagen:  require("../assets/islas/lectura/of_encabezado.png"),
-    aspecto: 1680 / 381,
+    // Encabezado dibujado en código (misma estructura que la imagen original
+    // assets/islas/lectura/of_encabezado.png), más alto para que las casillas
+    // sean más grandes. Columnas de etiqueta: 0-12.56, 31.9-39.4, 54.76-64.76, 75-87.56.
+    aspecto: 3.2,
+    celdas: [
+      ...celdasFila(0, 25, ["TRANSPORTADORA DE PROTECCION Y SEGURIDAD", "01 -GREEN LIGHT", "INTERNO NEGRO", "0425200256"]),
+      ...celdasFila(25, 15, ["1100103832/10-ZNOR", "000 -PARABRISAS", "05", "700166440"]),
+      ...celdasFila(40, 15, ["1507_000_L42-5_01_902", "902", "43.900", "MULTIHIT 42MM"]),
+      ...celdasFila(55, 15, ["M1507 902 000 A L42-5", "29.09.2025", "31", "MOD. TECOFLEX"]),
+      { texto: "", x: 0, y: 70, w: 12.56, h: 8.3 },
+      { texto: "Retrofit Colombia", x: 12.56, y: 70, w: 26.84, h: 8.3 },
+      { texto: "TRANSPORTADORA DE PROTECCION Y SEGU", x: 39.4, y: 70, w: 60.6, h: 8.3 },
+      { texto: "", x: 0, y: 78.3, w: 12.56, h: 21.7 },
+      { texto: "25.50 kg", x: 12.56, y: 78.3, w: 19.34, h: 21.7, grande: true, pesa: true },
+      { texto: "", x: 31.9, y: 78.3, w: 68.1, h: 21.7 },
+    ],
     zonas: [
       { id: "cliente", texto: "CLIENTE", x: 0.54, y: 3.41, w: 12.02, h: 21.52 },
       { id: "color", texto: "COLOR", x: 31.9, y: 3.41, w: 7.5, h: 21.52 },
@@ -651,7 +674,19 @@ export default function NivelVisualLecturaOF() {
           {mod.tipo === "ubicar" && (
             <>
               <View style={[styles.ubicarImagen, { aspectRatio: mod.aspecto }, panelAlto !== null && { zIndex: 20 }]}>
-                <Image source={mod.imagen} style={styles.ubicarImg} resizeMode="stretch" />
+                {mod.imagen && <Image source={mod.imagen} style={styles.ubicarImg} resizeMode="stretch" />}
+                {mod.celdas?.map((c, i) => (
+                  <View key={`c${i}`} style={[styles.celda, { left: `${c.x}%`, top: `${c.y}%`, width: `${c.w}%`, height: `${c.h}%` }, c.pesa && styles.celdaPesa]}>
+                    {c.pesa && (
+                      // Pesa como en la OF: argolla arriba y cuerpo trapecio negro.
+                      <View style={styles.pesa}>
+                        <View style={styles.pesaArgolla} />
+                        <View style={styles.pesaCuerpo} />
+                      </View>
+                    )}
+                    <Text style={[styles.celdaTexto, c.grande && styles.celdaTextoGrande, c.pesa && styles.pesaTexto]}>{c.texto}</Text>
+                  </View>
+                ))}
                 {mod.zonas.map(zn => {
                   const ficha = mod.zonas.find(x => asignacion[x.id] === zn.id);
                   return (
@@ -940,6 +975,15 @@ const styles = StyleSheet.create({
   // ── Ubicar sobre la imagen de la OF ──────────────────────────────────────
   ubicarImagen: { width: "100%", alignSelf: "center", position: "relative", backgroundColor: "#ffffff", borderRadius: scaleDP(6) },
   ubicarImg:    { width: "100%", height: "100%" },
+  celda:        { position: "absolute", borderWidth: 1, borderColor: "#1F2937", paddingHorizontal: scaleDP(6), paddingVertical: scaleDP(3) },
+  celdaTexto:   { color: "#111827", fontFamily: Platform.OS === "ios" ? "Courier" : "monospace", fontSize: scaleDP(14) },
+  celdaTextoGrande: { fontFamily: "PlusJakartaSans-ExtraBold", fontSize: scaleDP(20) },
+  celdaPesa:    { flexDirection: "row", alignItems: "stretch", padding: 0 },
+  pesa:         { flex: 1, alignItems: "center", justifyContent: "flex-end", paddingBottom: scaleDP(4), borderRightWidth: 1, borderColor: "#111827" },
+  pesaArgolla:  { width: scaleDP(12), height: scaleDP(8), borderRadius: scaleDP(6), borderWidth: 1, borderColor: "#111827", marginBottom: -1 },
+  pesaCuerpo:   { width: scaleDP(56), height: 0, borderBottomWidth: scaleDP(40), borderBottomColor: "#111827",
+                  borderLeftWidth: scaleDP(9), borderRightWidth: scaleDP(9), borderLeftColor: "transparent", borderRightColor: "transparent" },
+  pesaTexto:    { alignSelf: "flex-end", paddingHorizontal: scaleDP(6), paddingBottom: scaleDP(4) },
   zona: {
     position:        "absolute",
     borderWidth:     scaleDP(2),
