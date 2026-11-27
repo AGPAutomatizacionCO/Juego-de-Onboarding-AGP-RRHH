@@ -64,6 +64,7 @@ exports.obtenerProgresoUsuario = async (usuarioKey) => {
     .query(`
       SELECT TOP 1
         USUARIO_KEY,
+        USUARIO_NUMERO_ONBOARDING,
         USUARIO_PROGRESO_ISLA,
         USUARIO_PROGRESO_NIVEL
       FROM ${TABLA}
@@ -71,6 +72,41 @@ exports.obtenerProgresoUsuario = async (usuarioKey) => {
     `);
 
   return result.recordset?.[0] || null;
+};
+
+/* Islas abiertas fuera de orden para un onboarding (sql/2026-11-26_islas_extra_por_onboarding.sql). */
+const TABLA_EXTRA = "dbo.Onboarding_Islas_Extra";
+
+exports.obtenerIslasExtra = async (numeroOnboarding) => {
+  const pool = await connectDB();
+  if (!pool) throw new Error("No hay conexión con SQL Server");
+  const result = await pool
+    .request()
+    .input("N", sql.Int, Number(numeroOnboarding))
+    .query(`SELECT ISLAS_KEY FROM ${TABLA_EXTRA} WHERE NUMERO_ONBOARDING = @N ORDER BY ISLAS_KEY`);
+  return (result.recordset || []).map((r) => Number(r.ISLAS_KEY));
+};
+
+exports.guardarIslasExtra = async (numeroOnboarding, islas) => {
+  const pool = await connectDB();
+  if (!pool) throw new Error("No hay conexión con SQL Server");
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  try {
+    await new sql.Request(tx)
+      .input("N", sql.Int, Number(numeroOnboarding))
+      .query(`DELETE FROM ${TABLA_EXTRA} WHERE NUMERO_ONBOARDING = @N`);
+    for (const isla of islas) {
+      await new sql.Request(tx)
+        .input("N", sql.Int, Number(numeroOnboarding))
+        .input("I", sql.Int, Number(isla))
+        .query(`INSERT INTO ${TABLA_EXTRA} (NUMERO_ONBOARDING, ISLAS_KEY) VALUES (@N, @I)`);
+    }
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback();
+    throw e;
+  }
 };
 
 exports.obtenerIslasHabilitadas = async () => {

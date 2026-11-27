@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const adminAuthController = require("../controllers/adminAuth.controller");
+const IslasController = require("../controllers/IslasController");
 
 // LOGIN (queda accesible por /admin/auth/login)
 router.post("/login", adminAuthController.login);
@@ -21,5 +22,9 @@ router.get("/resultados/resumen", adminAuthController.getResultadosResumen);
 
 // REPORTE COMPLETO (cohortes + participantes + islas/niveles)
 router.get("/reportes/completo", adminAuthController.getReporteCompleto);
+
+// ISLAS EXTRA POR ONBOARDING (queda accesible por /api/admin/onboarding/:numero/islas-extra)
+router.get("/onboarding/:numero/islas-extra", IslasController.getIslasExtra);
+router.put("/onboarding/:numero/islas-extra", IslasController.setIslasExtra);
 
 module.exports = router;

@@ -20,10 +20,10 @@ import { API_BASE_URL } from "./config";
    CONFIG
 ========================================================= */
 const fondo       = require("../assets/islas/fondogeneral.png");
-const RUTA_VOLVER = "/Metrologia";
+const RUTA_VOLVER = "/LecturaOF";
 const API_URL     = API_BASE_URL;
-const ISLA_KEY    = 6;
-const NIVEL_KEY   = 28;
+const ISLA_KEY    = 7;   // ← Lectura OF (repaso de Metrología)
+const NIVEL_KEY   = 33;
 const MAX_HINTS   = 4;
 const FIXED_SCORE = 100;
 
@@ -472,7 +472,7 @@ export default function NivelRecordemosMetrologia() {
                       await AsyncStorage.multiSet([
                         [`u:${uk}:isla${ISLA_KEY}_nivel${NIVEL_KEY}_recordemos_done`,  "true"],
                         [`u:${uk}:isla${ISLA_KEY}_nivel${NIVEL_KEY}_recordemos_score`, String(FIXED_SCORE)],
-                        [`u:${uk}:isla${ISLA_KEY}_nivel39_social_unlocked`,            "true"],
+                        [`u:${uk}:isla${ISLA_KEY}_nivel34_social_unlocked`,            "true"],
                       ]);
                     }
                   } catch (e) { console.error("Error guardando recordemos metrologia:", e); }

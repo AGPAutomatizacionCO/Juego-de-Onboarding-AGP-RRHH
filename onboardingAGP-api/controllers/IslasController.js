@@ -25,6 +25,17 @@ exports.getEstadoIslasPorUsuario = async (req, res) => {
     // 2) islas que el admin tiene habilitadas
     const islasBD = await IslandsModel.obtenerIslasHabilitadas();
 
+    // 2b) islas abiertas fuera de orden para su onboarding desde el panel admin.
+    //     Si la tabla aún no existe (SQL sin correr) se ignora: el mapa sigue lineal.
+    let islasExtra = [];
+    if (progreso?.USUARIO_NUMERO_ONBOARDING != null) {
+      try {
+        islasExtra = await IslandsModel.obtenerIslasExtra(progreso.USUARIO_NUMERO_ONBOARDING);
+      } catch (e) {
+        console.warn("Islas extra no disponibles:", e.message);
+      }
+    }
+
     // 3) armamos el estado final del mapa
     const totalIslas = 9;
 
@@ -38,7 +49,7 @@ exports.getEstadoIslasPorUsuario = async (req, res) => {
 
       const desbloqueadaPorProgreso = FORCE_UNLOCK_ALL_ISLANDS
         ? true
-        : id <= progresoIsla;
+        : id <= progresoIsla || islasExtra.includes(id);
 
       return {
         id,
@@ -153,6 +164,37 @@ exports.getNivelesPorIsla = async (req, res) => {
 /* ==============================
    AVANZAR ISLA DEL USUARIO
    ============================== */
+/* ==============================
+   ISLAS EXTRA POR ONBOARDING (panel admin)
+   ============================== */
+exports.getIslasExtra = async (req, res) => {
+  try {
+    const numero = Number(req.params.numero);
+    if (!Number.isInteger(numero)) return res.status(400).json({ success: false, message: "Número de onboarding inválido" });
+    return res.json({ success: true, data: { numeroOnboarding: numero, islas: await IslandsModel.obtenerIslasExtra(numero) } });
+  } catch (error) {
+    console.error("ERROR getIslasExtra:", error);
+    return res.status(500).json({ success: false, message: "Error en el servidor" });
+  }
+};
+
+exports.setIslasExtra = async (req, res) => {
+  try {
+    const numero = Number(req.params.numero);
+    const islas = Array.isArray(req.body?.islas) ? req.body.islas.map(Number) : null;
+    if (!Number.isInteger(numero)) return res.status(400).json({ success: false, message: "Número de onboarding inválido" });
+    if (!islas || islas.some((i) => !Number.isInteger(i) || i < 1 || i > 9)) {
+      return res.status(400).json({ success: false, message: "islas debe ser una lista de números del 1 al 9" });
+    }
+    const unicas = [...new Set(islas)].sort((a, b) => a - b);
+    await IslandsModel.guardarIslasExtra(numero, unicas);
+    return res.json({ success: true, data: { numeroOnboarding: numero, islas: unicas } });
+  } catch (error) {
+    console.error("ERROR setIslasExtra:", error);
+    return res.status(500).json({ success: false, message: "Error en el servidor" });
+  }
+};
+
 exports.avanzarIsla = async (req, res) => {
   try {
     const usuarioKey = Number(req.params.usuarioKey);

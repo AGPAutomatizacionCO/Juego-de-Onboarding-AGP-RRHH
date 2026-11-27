@@ -646,6 +646,11 @@ export default function NivelVisualManipulacion() {
     width: scaleDP(130),
     height: scaleDP(82),
   },
+  // Sección 4 (blindado, piezas pequeñas): fotos casi cuadradas, cuadros más grandes.
+  sub1.id === "blin_peq" && {
+    width: scaleDP(150),
+    height: scaleDP(112),
+  },
 
   fb === "ok" && st.slotBoxOk,
   fb === "bad" && st.slotBoxBad,

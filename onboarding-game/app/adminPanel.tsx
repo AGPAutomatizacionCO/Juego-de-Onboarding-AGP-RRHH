@@ -496,6 +496,9 @@ async function apiJson(
   }
 }
 
+// Islas 2..9 (la 1 siempre está abierta), para "Abrir islas fuera de orden".
+const NOMBRES_ISLAS = ["HSE", "Procesos", "Conceptos", "Manipulación", "Metrología", "Lectura OF", "Calidad", "Evaluación final"];
+
 /* ===== FALLBACK NIVELES ===== */
 const NIVELES_FIJOS: Nivel[] = [
   { id: "1", nombre: "NIVEL 1 - Visual" },
@@ -634,6 +637,45 @@ export default function AdminPanel() {
       participantes: (reporteCompleto.participantes || []).filter((p) => p.numeroOnboarding === selectedOnboardingReporte),
     };
   }, [reporteCompleto, selectedOnboardingReporte]);
+
+  /* ============ ISLAS ABIERTAS FUERA DE ORDEN (por onboarding) ============ */
+  // Abren una isla a todo el onboarding (presentes y futuros) sin seguir el orden
+  // lineal ni tocar puntajes. La isla 1 siempre está abierta.
+  const [islasExtra, setIslasExtra] = useState<number[]>([]);
+  const [islasExtraGuardadas, setIslasExtraGuardadas] = useState<number[]>([]);
+  const [islasExtraEstado, setIslasExtraEstado] = useState<"cargando" | "listo" | "guardando" | "error">("listo");
+
+  useEffect(() => {
+    if (selectedOnboardingReporte == null) return;
+    let vivo = true;
+    setIslasExtraEstado("cargando");
+    apiJson(`${API_URL}/api/admin/onboarding/${selectedOnboardingReporte}/islas-extra`, { method: "GET" })
+      .then((r) => {
+        if (!vivo) return;
+        const lista: number[] = r?.data?.islas || [];
+        setIslasExtra(lista); setIslasExtraGuardadas(lista); setIslasExtraEstado("listo");
+      })
+      .catch(() => { if (vivo) setIslasExtraEstado("error"); });
+    return () => { vivo = false; };
+  }, [API_URL, selectedOnboardingReporte]);
+
+  const guardarIslasExtra = useCallback(async () => {
+    if (selectedOnboardingReporte == null) return;
+    setIslasExtraEstado("guardando");
+    try {
+      const r = await apiJson(`${API_URL}/api/admin/onboarding/${selectedOnboardingReporte}/islas-extra`, {
+        method: "PUT", body: JSON.stringify({ islas: islasExtra }),
+      });
+      const lista: number[] = r?.data?.islas || islasExtra;
+      setIslasExtra(lista); setIslasExtraGuardadas(lista); setIslasExtraEstado("listo");
+      showToast(lista.length
+        ? `Onboarding #${selectedOnboardingReporte}: islas ${lista.join(", ")} abiertas para todos.`
+        : `Onboarding #${selectedOnboardingReporte}: solo el orden normal.`);
+    } catch (e: any) {
+      setIslasExtraEstado("listo");
+      showToast(e?.message || "No se pudieron guardar las islas.");
+    }
+  }, [API_URL, selectedOnboardingReporte, islasExtra, showToast]);
 
   const participantesGrupo = useMemo(
     () => (reporteFiltrado?.participantes || []).filter((p) => coincideFiltros(p, false)),
@@ -2108,6 +2150,44 @@ export default function AdminPanel() {
               </View>
             ))}
 
+            <View style={styles.reporteCard}>
+              <Text style={styles.reporteCardStrong}>Abrir islas fuera de orden</Text>
+              <Text style={styles.reporteCardLine}>
+                Las islas marcadas quedan abiertas para todo este onboarding (también para quien se registre después), aunque no hayan terminado las anteriores. No cambia ningún puntaje.
+              </Text>
+              {islasExtraEstado === "cargando" ? (
+                <Text style={styles.loadingText}>Cargando...</Text>
+              ) : islasExtraEstado === "error" ? (
+                <Text style={styles.loadingText}>No disponible: falta actualizar el servidor.</Text>
+              ) : (
+                <>
+                  <View style={styles.islaExtraRow}>
+                    {NOMBRES_ISLAS.map((nombre, idx) => {
+                      const id = idx + 2;
+                      const on = islasExtra.includes(id);
+                      return (
+                        <TouchableOpacity
+                          key={`ie-${id}`}
+                          style={[styles.islaExtraChip, on && styles.islaExtraChipOn]}
+                          onPress={() => setIslasExtra((prev) => (on ? prev.filter((x) => x !== id) : [...prev, id].sort((a, b) => a - b)))}
+                        >
+                          <Text style={[styles.islaExtraChipText, on && styles.islaExtraChipTextOn]}>{on ? "✓ " : ""}{id}. {nombre}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.reporteBtnPrimary, { alignSelf: "flex-start", marginTop: sp(10) },
+                      (islasExtraEstado === "guardando" || islasExtra.join() === islasExtraGuardadas.join()) && { opacity: 0.45 }]}
+                    disabled={islasExtraEstado === "guardando" || islasExtra.join() === islasExtraGuardadas.join()}
+                    onPress={guardarIslasExtra}
+                  >
+                    <Text style={styles.reporteBtnPrimaryText}>{islasExtraEstado === "guardando" ? "Guardando..." : "Guardar islas abiertas"}</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
+
             {renderFiltros(false)}
 
             <Text style={styles.reporteSectionTitle}>
@@ -2467,6 +2547,11 @@ const styles = StyleSheet.create({
   reporteCard: {
     borderWidth: 1.5, borderColor: "#E5E7EB", borderRadius: sp(12), padding: sp(12), marginBottom: sp(10), backgroundColor: "#FAFAFA",
   },
+  islaExtraRow:       { flexDirection: "row", flexWrap: "wrap", gap: sp(8), marginTop: sp(10) },
+  islaExtraChip:      { paddingVertical: sp(8), paddingHorizontal: sp(12), borderRadius: sp(18), borderWidth: 1, borderColor: "#9CA3AF", backgroundColor: "white" },
+  islaExtraChipOn:    { borderColor: "#035E6B", backgroundColor: "#035E6B" },
+  islaExtraChipText:  { fontFamily: "PlusJakartaSans-Bold", fontSize: sp(13), color: "#374151" },
+  islaExtraChipTextOn:{ color: "white" },
   reporteCardStrong: { fontFamily: "PlusJakartaSans-Bold", fontSize: sp(15), color: "#111827" },
   reporteCardLine: { fontFamily: "PlusJakartaSans-Regular", fontSize: sp(14), color: "#374151", marginTop: sp(4) },
   reporteProgressBar: {
