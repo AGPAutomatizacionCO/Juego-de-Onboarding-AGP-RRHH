@@ -165,7 +165,7 @@ export default function PodioScreen() {
           {top3[1] && (
             <View style={[styles.medalBox, { marginTop: 20 }]}>
               <Text style={[styles.medalEmoji, { fontSize: 40 }]}>🥈</Text>
-              <Text style={styles.medalName} numberOfLines={1}>
+              <Text style={styles.medalName} numberOfLines={2}>
                 {top3[1].nombre}
               </Text>
               <Text style={styles.medalScore}>{top3[1].puntaje}%</Text>
@@ -178,7 +178,7 @@ export default function PodioScreen() {
               <Text style={[styles.medalEmoji, { fontSize: 50 }]}>🥇</Text>
               <Text
                 style={[styles.medalName, { fontSize: 18 }]}
-                numberOfLines={1}
+                numberOfLines={2}
               >
                 {top3[0].nombre}
               </Text>
@@ -192,7 +192,7 @@ export default function PodioScreen() {
           {top3[2] && (
             <View style={[styles.medalBox, { marginTop: 20 }]}>
               <Text style={[styles.medalEmoji, { fontSize: 40 }]}>🥉</Text>
-              <Text style={styles.medalName} numberOfLines={1}>
+              <Text style={styles.medalName} numberOfLines={2}>
                 {top3[2].nombre}
               </Text>
               <Text style={styles.medalScore}>{top3[2].puntaje}%</Text>
@@ -288,7 +288,9 @@ const styles = StyleSheet.create({
     padding: 15,
     borderRadius: 15,
     backgroundColor: "#FFFFFF",
-    minWidth: 100,
+    width: 160,          // tamaño fijo: no crece con el nombre
+    height: 200,
+    justifyContent: "center",
   },
   medalEmoji: {
     marginBottom: 5,

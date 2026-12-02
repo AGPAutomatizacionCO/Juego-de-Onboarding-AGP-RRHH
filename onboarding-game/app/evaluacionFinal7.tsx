@@ -803,21 +803,21 @@ export default function NivelEvaluacionFinalManipulacion() {
                 {top3[1] && (
                   <View style={[st.medalBox, { marginTop: scaleDP(20) }]}>
                     <Text style={[st.medalEmoji, { fontSize: scaleDP(40) }]}>🥈</Text>
-                    <Text style={st.medalName} numberOfLines={1}>{top3[1].nombre}</Text>
+                    <Text style={st.medalName} numberOfLines={2}>{top3[1].nombre}</Text>
                     <Text style={st.medalScore}>{top3[1].puntaje}%</Text>
                   </View>
                 )}
                 {top3[0] && (
                   <View style={[st.medalBox, { marginTop: 0 }]}>
                     <Text style={[st.medalEmoji, { fontSize: scaleDP(50) }]}>🥇</Text>
-                    <Text style={[st.medalName, { fontSize: scaleDP(18) }]} numberOfLines={1}>{top3[0].nombre}</Text>
+                    <Text style={[st.medalName, { fontSize: scaleDP(18) }]} numberOfLines={2}>{top3[0].nombre}</Text>
                     <Text style={[st.medalScore, { fontSize: scaleDP(24) }]}>{top3[0].puntaje}%</Text>
                   </View>
                 )}
                 {top3[2] && (
                   <View style={[st.medalBox, { marginTop: scaleDP(20) }]}>
                     <Text style={[st.medalEmoji, { fontSize: scaleDP(34) }]}>🥉</Text>
-                    <Text style={st.medalName} numberOfLines={1}>{top3[2].nombre}</Text>
+                    <Text style={st.medalName} numberOfLines={2}>{top3[2].nombre}</Text>
                     <Text style={st.medalScore}>{top3[2].puntaje}%</Text>
                   </View>
                 )}
@@ -947,7 +947,7 @@ const st = StyleSheet.create({
   podioTitle:    { fontSize: scaleDP(24), fontWeight: "bold", color: "#035E6B", textAlign: "center" },
   podioSubtitle: { fontSize: scaleDP(14), color: "#6B7280", marginTop: scaleDP(4) },
   top3Container: { flexDirection: "row", justifyContent: "center", alignItems: "flex-end", marginBottom: scaleDP(16) },
-  medalBox:      { alignItems: "center", marginHorizontal: scaleDP(10), padding: scaleDP(14), borderRadius: scaleDP(14), backgroundColor: "#FFFFFF", minWidth: scaleDP(90) },
+  medalBox:      { alignItems: "center", marginHorizontal: scaleDP(10), padding: scaleDP(14), borderRadius: scaleDP(14), backgroundColor: "#FFFFFF", width: scaleDP(150), height: scaleDP(180), justifyContent: "center" }  /* tamaño fijo: no crece con el nombre */,
   medalEmoji:    { marginBottom: scaleDP(4) },
   medalName:     { color: "#4C4C4C", fontSize: scaleDP(13), fontWeight: "bold", textAlign: "center" },
   medalScore:    { color: "#035E6B", fontSize: scaleDP(16), fontWeight: "bold", marginTop: scaleDP(4) },

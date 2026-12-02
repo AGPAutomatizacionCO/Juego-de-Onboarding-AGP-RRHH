@@ -104,7 +104,7 @@ const PLACEMENTS: Placement[] = [
   {
     number: 6,
     word: "YIELD",
-    clue: "Cantidad de materia prima que sí termina convertida en producto vendido al cliente.",
+    clue: "Porcentaje de material que termina en producto vendido",
     direction: "across",
     row: 6,
     col: 5,
