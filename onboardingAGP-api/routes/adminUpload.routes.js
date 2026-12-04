@@ -1,6 +1,7 @@
 const express = require("express");
 const multer = require("multer");
 const path = require("path");
+const { requireAdmin } = require("../middleware/adminSesion");
 
 const router = express.Router();
 
@@ -36,7 +37,7 @@ const upload = multer({ storage, fileFilter });
    POST /api/admin/uploads/image
 ===================== */
 
-router.post("/image", upload.single("image"), (req, res) => {
+router.post("/image", requireAdmin, upload.single("image"), (req, res) => { // llave antes de escribir en disco
   try {
     if (!req.file) {
       return res.status(400).json({

@@ -1,7 +1,8 @@
 const sql = require("mssql");
 const { getPool } = require("../config/db");
-const { findAdminByUser } = require("../models/admin.model");
+const { findAdminByUser, guardarPasswordAdmin } = require("../models/admin.model");
 const { leerDetalle } = require("./niveles/detalle.controller");
+const { crearSesion, loginBloqueado, registrarIntento, cifrarPassword, passwordCoincide } = require("../middleware/adminSesion");
 
 // funciones utiles que se usan en varios lados
 const toInt = (v, def = null) => {
@@ -186,15 +187,27 @@ exports.login = async (req, res) => {
       });
     }
 
+    const clave = user.toLowerCase();
+    if (loginBloqueado(clave)) {
+      console.log("[ADMIN LOGIN] BLOQUEADO por intentos fallidos");
+      return res.status(429).json({
+        success: false,
+        message: "Demasiados intentos fallidos. Espera 15 minutos e intenta de nuevo.",
+      });
+    }
+    // Un solo mensaje para usuario inexistente y contraseña errada: no revela
+    // qué usuarios existen.
+    const rechazar = () => {
+      registrarIntento(clave, false);
+      return res.status(401).json({ success: false, message: "Usuario o contraseña incorrectos." });
+    };
+
     const admin = await findAdminByUser(user);
     console.log("[ADMIN LOGIN] admin encontrado en DB:", admin ? "SI" : "NO", admin ? `(key=${admin.ADMINISTRADOR_KEY}, user=${admin.ADMINISTRADOR_USUARIO}, estatus=${admin.ADMINISTRADOR_ESTATUS})` : "");
 
     if (!admin) {
       console.log("[ADMIN LOGIN] FALLO: usuario no existe en tabla Onboarding_Administrador");
-      return res.status(401).json({
-        success: false,
-        message: "Credenciales inválidas - usuario no encontrado",
-      });
+      return rechazar();
     }
 
     if (admin.ADMINISTRADOR_ESTATUS !== undefined && admin.ADMINISTRADOR_ESTATUS !== null && Number(admin.ADMINISTRADOR_ESTATUS) !== 1) {
@@ -209,12 +222,18 @@ exports.login = async (req, res) => {
     // Antes se imprimían aquí AMBAS contraseñas en claro — la de la base y la
     // recibida. Se quitó: bastaba con acceso a los logs para obtenerlas.
 
-    if (passDB !== pass) {
+    if (!passwordCoincide(pass, passDB)) {
       console.log("[ADMIN LOGIN] FALLO: password no coincide");
-      return res.status(401).json({
-        success: false,
-        message: "Credenciales inválidas - contraseña incorrecta",
-      });
+      return rechazar();
+    }
+    registrarIntento(clave, true);
+
+    // Contraseña heredada en texto plano: se guarda cifrada. Solo en Azure
+    // (App Service define WEBSITE_SITE_NAME): cifrarla desde un equipo local
+    // dejaría sin acceso al backend desplegado si aún compara en texto plano.
+    if (!passDB.startsWith("scrypt$") && process.env.WEBSITE_SITE_NAME) {
+      await guardarPasswordAdmin(admin.ADMINISTRADOR_KEY, cifrarPassword(pass))
+        .catch((e) => console.error("[ADMIN LOGIN] no se pudo cifrar la contraseña:", e?.message || e));
     }
 
     console.log("[ADMIN LOGIN] EXITO - admin_key:", admin.ADMINISTRADOR_KEY);
@@ -222,6 +241,7 @@ exports.login = async (req, res) => {
       success: true,
       admin_key: admin.ADMINISTRADOR_KEY,
       admin_user: admin.ADMINISTRADOR_USUARIO,
+      token: crearSesion(), // llave para /api/admin/* (Authorization: Bearer)
     });
   } catch (e) {
     console.error("[ADMIN LOGIN] ERROR:", e);

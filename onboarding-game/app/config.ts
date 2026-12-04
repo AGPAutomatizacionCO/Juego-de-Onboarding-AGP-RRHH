@@ -17,6 +17,8 @@ import { Dimensions } from "react-native";
 // equipo que hospedaba la API se dio de baja y su IP fue reasignada, toda la
 // aplicación quedó apuntando a una máquina ajena. Por eso ahora vive aquí y
 // solo aquí.
+// El panel web se compila con EXPO_PUBLIC_API_URL vacía: sus peticiones van
+// a rutas relativas del mismo servidor que lo sirve (ver index.js de la API).
 const RAW_API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 
 if (!RAW_API_URL) {

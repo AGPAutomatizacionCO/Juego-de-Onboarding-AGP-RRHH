@@ -25,6 +25,15 @@ app.use("/admin/auth", adminRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/admin/uploads", adminUploadRoutes);
 
+// PANEL DE ADMINISTRACIÓN WEB (enlazado desde CT HUB).
+// panel-web/ = export web del juego (no se versiona; se agrega al zip):
+//   cd onboarding-game && EXPO_PUBLIC_API_URL= npx expo export -p web --output-dir ../onboardingAGP-api/panel-web
+// En web el juego redirige al panel (app/index.tsx); aquí solo se sirve esa ruta.
+const panelWeb = path.join(__dirname, "panel-web");
+app.get(["/", "/panel"], (_, res) => res.redirect("/adminPanel"));
+app.get("/adminPanel", (_, res) => res.sendFile(path.join(panelWeb, "index.html")));
+app.use(express.static(panelWeb, { index: false }));
+
 // health check
 app.get("/api/health", async (_, res) => {
   try {

@@ -26,6 +26,22 @@ async function findAdminByUser(user) {
   return result.recordset?.[0] ?? null;
 }
 
+// Guarda la contraseña ya cifrada (ver middleware/adminSesion.js)
+async function guardarPasswordAdmin(key, cifrada) {
+  const pool = await getPool();
+  if (!pool) throw new Error("Sin conexión a la base de datos.");
+  await pool
+    .request()
+    .input("key", sql.Int, key)
+    .input("pass", sql.VarChar(100), cifrada)
+    .query(`
+      UPDATE dbo.Onboarding_Administrador
+      SET ADMINISTRADOR_PASSWORD = @pass, ADMINISTRADOR_MODIFICACION = GETDATE()
+      WHERE ADMINISTRADOR_KEY = @key
+    `);
+}
+
 module.exports = {
   findAdminByUser,
+  guardarPasswordAdmin,
 };

@@ -1,7 +1,7 @@
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import React, { useEffect, useRef } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Platform, Pressable, StyleSheet, View } from "react-native";
 
 // Intro animada (logo -> "ONBOARDING GAME" -> lema), igual que el antiguo
 // INTROYES.mp4 pero hecha con Animated. NO volver a usar un <Video>
@@ -9,7 +9,15 @@ import { Animated, Pressable, StyleSheet, View } from "react-native";
 // negra y ni onError ni un timeout lo recuperaban (specs/009, 2026-09-03).
 const INTRO_MS = 11500;
 
+// En web solo se publica el panel de administración (enlazado desde CT HUB;
+// lo sirve la API en /panel). El juego es para las tablets. En desarrollo
+// (__DEV__) el juego sí corre en el navegador para probarlo.
 export default function StartScreen() {
+  if (Platform.OS === "web" && !__DEV__) return <Redirect href="/adminPanel" />;
+  return <Intro />;
+}
+
+function Intro() {
   const router = useRouter();
   const navigatedRef = useRef(false);
   const logo = useRef(new Animated.Value(0)).current;

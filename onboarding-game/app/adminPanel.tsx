@@ -460,6 +460,12 @@ function normalizeBaseUrl(url: string) {
   return u.endsWith("/") ? u.slice(0, -1) : u;
 }
 
+// Llave de sesión del login de admin; el servidor la exige en /api/admin/*.
+// Vive solo en memoria: recargar la app pide iniciar sesión otra vez.
+let tokenAdmin = "";
+let alVencerSesion: (() => void) | null = null;
+const conLlave = (h: Record<string, string> = {}) => (tokenAdmin ? { ...h, Authorization: `Bearer ${tokenAdmin}` } : h);
+
 async function apiJson(
   url: string,
   options?: RequestInit & { timeoutMs?: number }
@@ -471,14 +477,15 @@ async function apiJson(
     const res = await fetch(url, {
       ...options,
       signal: controller.signal,
-      headers: {
+      headers: conLlave({
         "Content-Type": "application/json",
-        ...(options?.headers || {}),
-      },
+        ...((options?.headers as Record<string, string>) || {}),
+      }),
     });
     const text = await res.text();
     let data: any = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (res.status === 401 && data?.sesionVencida) { tokenAdmin = ""; alVencerSesion?.(); }
     if (!res.ok) {
       const msg = data?.message || data?.error || `Error HTTP ${res.status}`;
       throw new Error(msg);
@@ -722,7 +729,8 @@ export default function AdminPanel() {
       const type = ext === "png" ? "image/png" : "image/jpeg";
       const form = new FormData();
       form.append("image", { uri: localUri, name: filename, type } as any);
-      const res = await fetch(`${API_URL}/api/admin/uploads/image`, { method: "POST", body: form });
+      const res = await fetch(`${API_URL}/api/admin/uploads/image`, { method: "POST", body: form, headers: conLlave() });
+      if (res.status === 401) { tokenAdmin = ""; alVencerSesion?.(); }
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) throw new Error(json?.message || `Error subiendo imagen (HTTP ${res.status})`);
       const rel = String(json.url || "");
@@ -888,6 +896,20 @@ export default function AdminPanel() {
 
   /* ========================= LOGIN ========================= */
 
+  // Si el servidor dice que la llave venció, volver al login.
+  useEffect(() => {
+    alVencerSesion = () => { setShowLogin(true); showToast("Tu sesión de administrador venció. Inicia sesión de nuevo."); };
+    return () => { alVencerSesion = null; };
+  }, [showToast]);
+
+  // Cerrar sesión: el servidor invalida la llave y se vuelve al login.
+  const cerrarSesionAdmin = useCallback(() => {
+    if (tokenAdmin) fetch(`${API_URL}/api/admin/logout`, { method: "POST", headers: conLlave() }).catch(() => {});
+    tokenAdmin = "";
+    setAdminPass("");
+    setShowLogin(true);
+  }, [API_URL]);
+
   const validarAdmin = useCallback(async () => {
     if (!adminUser.trim() || !adminPass.trim()) {
       showToast("Ingresa usuario y contraseña.");
@@ -900,7 +922,7 @@ export default function AdminPanel() {
         body: JSON.stringify({ user: adminUser.trim(), pass: adminPass.trim() }),
         timeoutMs: 30000,
       });
-      if (resp?.success) { setShowLogin(false); return; }
+      if (resp?.success) { tokenAdmin = String(resp?.token || ""); setShowLogin(false); return; }
       showToast(resp?.message || "Usuario o contraseña incorrectos.");
     } catch (e: any) {
       // apiJson lanza el mensaje real del backend (p.ej. "Credenciales
@@ -2242,8 +2264,8 @@ export default function AdminPanel() {
           </View>
         ) : (
           <>
-            <TouchableOpacity style={styles.backLink} onPress={() => router.back()}>
-              <Text style={styles.backLinkText}>← Volver</Text>
+            <TouchableOpacity style={styles.backLink} onPress={() => { cerrarSesionAdmin(); if (Platform.OS !== "web") router.back(); }}>
+              <Text style={styles.backLinkText}>{Platform.OS === "web" ? "Cerrar sesión" : "← Volver"}</Text>
             </TouchableOpacity>
             {renderMenu()}
             {menu === "panel" && renderPanel()}
