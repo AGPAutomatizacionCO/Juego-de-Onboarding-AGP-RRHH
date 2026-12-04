@@ -14,6 +14,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { scaleDP } from "./scale";
 import { API_BASE_URL } from "./config";
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 /* =========================================================
    ✅ CONFIG GENERAL
@@ -320,7 +321,19 @@ export default function NivelSocialLecturaOF() {
      ✅ VALIDAR — descuenta SOLO 1 vida por clic si hay
         al menos una respuesta incorrecta.
      ───────────────────────────────────────────────────────── */
+  // Detalle para el panel admin: respuesta elegida por pregunta en cada "Validar" (sin repetir si no cambió).
+  const intentosRef = useRef<Record<number, string[]>>({});
+  const detalle = (): DetalleItem[] => preguntas.map((p) => {
+    const intentos = intentosRef.current[p.id] ?? [];
+    return { pregunta: `${p.titulo}: ${p.texto}`.slice(0, 200), respuesta: intentos.join(" → "), correcta: p.respuesta, ok: intentos[0] === p.respuesta };
+  });
+
   const validar = () => {
+    preguntas.forEach((p) => {
+      const r = respuestasUsuario[p.id];
+      const previos = intentosRef.current[p.id] ?? [];
+      if (r && previos[previos.length - 1] !== r) intentosRef.current[p.id] = [...previos, r];
+    });
     const hayIncorrectas = preguntas.some(
       (p) => respuestasUsuario[p.id] !== p.respuesta
     );
@@ -365,12 +378,14 @@ export default function NivelSocialLecturaOF() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ usuarioKey, puntaje: score, aprobado: score >= 70 ? 1 : 0, mismatches: MAX_LIVES - lives, livesLeft: lives }),
       });
+      guardarDetalleRespuestas(usuarioKey, NIVEL_KEY, detalle());
     } catch (e) {
       console.error("❌ Error guardando social Lectura OF:", e);
     }
   };
 
   const resetGame = () => {
+    intentosRef.current = {};
     setRespuestasUsuario({ 1: "", 2: "", 3: "", 4: "", 5: "", 6: "", 7: "", 8: "" });
     setPreguntas(PREGUNTAS_BASE.map((p) => ({ ...p, opciones: shuffleArr(p.opciones) })));
     setLives(MAX_LIVES);

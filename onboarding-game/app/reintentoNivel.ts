@@ -2,6 +2,23 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { API_BASE_URL, ONBOARDING_PRUEBAS } from "./config";
 
+/* =================== DETALLE DE RESPUESTAS (panel admin) =================== */
+// Un item por pregunta/elemento del nivel. Convención para todos los niveles:
+//  - respuesta: lo que respondió; si tuvo que reintentar, todos los intentos
+//    en orden separados por " → " (ej. "Parabrisas → Lateral Delantero").
+//  - ok: true solo si acertó al primer intento.
+export type DetalleItem = { pregunta: string; respuesta: string; correcta: string; ok: boolean };
+
+/** Envía el detalle del nivel al terminar. No bloquea ni falla el nivel si no hay red. */
+export function guardarDetalleRespuestas(usuarioKey: number | null | undefined, nivelKey: number, items: DetalleItem[]) {
+  if (!usuarioKey || !items.length) return;
+  fetch(`${API_BASE_URL}/api/niveles/detalle`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ usuarioKey, nivelKey, items }),
+  }).catch(() => {});
+}
+
 /* =================== MODO PRUEBAS (onboarding 404) =================== */
 // Se decide por el número de onboarding que tiene el usuario en el servidor.
 // Si no se puede consultar, se asume jugador normal.
@@ -38,7 +55,8 @@ export function usePerfilPruebas(): boolean {
 
 /**
  * Un solo punto para "no registrar avance": todos los niveles guardan su
- * resultado con POST a .../resultado (y HSE además a .../avanzar). Para el
+ * resultado con POST a .../resultado (y HSE además a .../avanzar; el detalle de
+ * respuestas a .../detalle). Para el
  * perfil de pruebas esas llamadas no salen al servidor y responden éxito.
  * ponytail: envuelve fetch global en vez de tocar las ~45 pantallas de nivel.
  */
@@ -48,7 +66,7 @@ export function instalarModoPruebas() {
   const envuelto = async (input: any, init?: any) => {
     const url = typeof input === "string" ? input : input?.url ?? String(input);
     const metodo = String(init?.method || input?.method || "GET").toUpperCase();
-    if (metodo !== "GET" && /\/(resultado|avanzar)(\?|$)/.test(url) && (await usuarioActualEsPruebas())) {
+    if (metodo !== "GET" && /\/(resultado|avanzar|detalle)(\?|$)/.test(url) && (await usuarioActualEsPruebas())) {
       return new Response(JSON.stringify({ success: true, modoPruebas: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },

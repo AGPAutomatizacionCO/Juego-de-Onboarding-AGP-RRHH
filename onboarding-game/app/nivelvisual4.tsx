@@ -117,8 +117,8 @@ const SUB2: Hotspot[] = [
   { id:"h90", number:90, xRatio:0.485, yRatio:0.186, correct:{label:"Sun Roof Panorámico", siglas:"SRP"}, options:[] },
 ];
 const SUB3: Hotspot[] = [
-  { id:"h27", number:27, xRatio:0.411, yRatio:0.255, correct:{label:"Parabrisas Derecho",   siglas:"PBD"}, options:[], labelLeft:true },
-  { id:"h26", number:26, xRatio:0.500, yRatio:0.318, correct:{label:"Parabrisas Izquierdo", siglas:"PBI"}, options:[] },
+  { id:"h26", number:26, xRatio:0.411, yRatio:0.255, correct:{label:"Parabrisas Derecho",   siglas:"PBD"}, options:[], labelLeft:true },
+  { id:"h27", number:27, xRatio:0.500, yRatio:0.318, correct:{label:"Parabrisas Izquierdo", siglas:"PBI"}, options:[] },
 ];
 const SUB4: Hotspot[] = [
   { id:"h13", number:13, xRatio:0.203, yRatio:0.230, correct:{label:"Posterior Izquierdo", siglas:"POI"}, options:[] },

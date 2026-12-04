@@ -13,6 +13,7 @@ import {
 import { scaleDP } from "./scale";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE_URL } from "./config";
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 /* =========================================================
    CONFIG
@@ -251,7 +252,21 @@ export default function NivelSocialMetrologia() {
   );
 
   /* ── Validar ── */
+  // Detalle para el panel admin: opción elegida por caso en cada "Validar" (sin repetir si no cambió).
+  const intentosRef = useRef<Record<number, string[]>>({});
+  const detalle = (): DetalleItem[] => casos.map((c) => {
+    const intentos = intentosRef.current[c.id] ?? [];
+    const correcta = c.opciones[c.correcta] ?? "";
+    return { pregunta: `${c.titulo}: ${c.texto}`.slice(0, 200), respuesta: intentos.join(" → "), correcta, ok: intentos[0] === correcta };
+  });
+
   const validar = () => {
+    casos.forEach((c) => {
+      const idx = respuestasUsuario[c.id];
+      const texto = idx != null ? c.opciones[idx] : "";
+      const previos = intentosRef.current[c.id] ?? [];
+      if (texto && previos[previos.length - 1] !== texto) intentosRef.current[c.id] = [...previos, texto];
+    });
     const hayIncorrectas = casos.some((c) => respuestasUsuario[c.id] !== c.correcta);
     setMostrarResultados(true);
 
@@ -298,11 +313,13 @@ export default function NivelSocialMetrologia() {
           mismatches: errores, livesLeft: lives,
         }),
       });
+      guardarDetalleRespuestas(uk, NIVEL_KEY_API, detalle());
     } catch (e) { console.error("Error guardando social metrologia:", e); }
   };
 
   /* ── Reset ── */
   const resetGame = () => {
+    intentosRef.current = {};
     const mezclados = casosDefault.map((c) => mezclarOpciones(c));
     setCasos(mezclados);
     const init: Record<number, number | null> = {};

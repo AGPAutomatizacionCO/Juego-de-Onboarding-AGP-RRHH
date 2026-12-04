@@ -15,6 +15,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { scaleDP } from "./scale";
 import { API_BASE_URL, MIN_PASS_SCORE } from "./config";   // 70 %: misma regla que el panel admin
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 const fondo = require("../assets/FONDOREG.png");
 const RUTA_VOLVER = "/mapa"; // Evaluación general → vuelve al mapa principal
@@ -46,10 +47,10 @@ type SingleQuestion = { id: number; type: "single"; modulo: Modulo; text: string
 type MultiQuestion  = { id: number; type: "multi";  modulo: Modulo; text: string; image?: any; options: { key: KeyOpt; label: string }[]; correct: KeyOpt[] };
 type MatrixRow      = { id: string; label: string; correct: MatrixColumn };
 type MatrixQuestion = { id: number; type: "matrix"; modulo: Modulo; text: string; image?: any; rows: MatrixRow[]; columns: { key: MatrixColumn; label: string }[]; lockRows?: boolean };
-// matrixmulti: cada fila puede tener VARIAS columnas correctas (checkboxes)
-type MatrixMultiRow      = { id: string; label: string; correct: MatrixColumn[] };
-type MatrixMultiQuestion = { id: number; type: "matrixmulti"; modulo: Modulo; text: string; image?: any; rows: MatrixMultiRow[]; columns: { key: MatrixColumn; label: string }[] };
-type Question       = SingleQuestion | MultiQuestion | MatrixQuestion | MatrixMultiQuestion;
+// groups: cada fila elige 1 entre 3 opciones (la correcta + 2 correctas de otras filas)
+type GroupRow       = { id: string; label: string; correct: string; options: string[] };
+type GroupsQuestion = { id: number; type: "groups"; modulo: Modulo; text: string; image?: any; rows: GroupRow[] };
+type Question       = SingleQuestion | MultiQuestion | MatrixQuestion | GroupsQuestion;
 type Player         = { id: string; nombre: string; puntaje: number | null };
 
 /* =========================================================
@@ -84,19 +85,22 @@ function shuffleMulti(q: MultiQuestion): MultiQuestion { return { ...q, options:
 function shuffleMatrix(q: MatrixQuestion): MatrixQuestion {
   return { ...q, rows: q.lockRows ? q.rows : shuffle(q.rows), columns: shuffle(q.columns) };
 }
-function shuffleMatrixMulti(q: MatrixMultiQuestion): MatrixMultiQuestion {
-  return { ...q, rows: shuffle(q.rows), columns: shuffle(q.columns) };
+function shuffleGroups(q: GroupsQuestion): GroupsQuestion {
+  const todas = Array.from(new Set(q.rows.map((r) => r.correct)));
+  return { ...q, rows: shuffle(q.rows).map((r) => ({
+    ...r, options: shuffle([r.correct, ...shuffle(todas.filter((o) => o !== r.correct)).slice(0, 2)]),
+  })) };
 }
 function shuffleQuestion(q: Question): Question {
   if (q.type === "single")      return shuffleSingle(q);
   if (q.type === "multi")       return shuffleMulti(q);
   if (q.type === "matrix")      return shuffleMatrix(q);
-  if (q.type === "matrixmulti") return shuffleMatrixMulti(q);
+  if (q.type === "groups")      return shuffleGroups(q);
   return q;
 }
 
 /* =========================================================
-   PREGUNTAS — Evaluación Final General (39 preguntas, 8 módulos)
+   PREGUNTAS — Evaluación Final General (38 preguntas, 8 módulos)
    Contenido extraído de la presentación evaluacion_final.pdf
    Busca ⚠️ para ver las respuestas que debes verificar.
 ========================================================= */
@@ -243,10 +247,11 @@ const QUESTIONS_BASE: Question[] = [
       { key: "41", label: "41" },
     ],
     rows: [
-      { id: "latext",   label: "Lateral Extendido Izquierdo", correct: "25" }, // ⚠️ verifica
+      { id: "latext",   label: "Lateral Extendido Izquierdo", correct: "11" },
       { id: "particion",label: "Partición",                   correct: "30" }, // (coincide con la sopa de letras: Partición = 30)
-      { id: "sunroof3", label: "Sun Roof Terciario",          correct: "11" }, // ⚠️ verifica
-      { id: "probeta",  label: "Probeta",                     correct: "87" }, // ⚠️ verifica
+      { id: "sunroof2", label: "Sun Roof Secundario",         correct: "25" },
+      { id: "sunroof3", label: "Sun Roof Terciario",          correct: "87" },
+      { id: "probeta",  label: "Probeta",                     correct: "18" },
       { id: "mirilla",  label: "Mirilla",                     correct: "17" }, // (coincide con la sopa de letras: Mirilla = 17)
       { id: "especial", label: "Pieza Especial",              correct: "41" }, // ⚠️ verifica
     ],
@@ -279,7 +284,7 @@ const QUESTIONS_BASE: Question[] = [
       { key: "b", label: "Líneas de Fabricación" },
       { key: "c", label: "Métodos de venta" },
     ],
-    correct: "a",
+    correct: "b",
   },
   {
     id: 15, type: "single", modulo: MOD4,
@@ -323,17 +328,6 @@ const QUESTIONS_BASE: Question[] = [
     correct: "a",
   },
   {
-    id: 19, type: "single", modulo: MOD4,
-    text: "¿Cuáles son las metas de volumen?",
-    options: [
-      { key: "a", label: "600 Sets" },
-      { key: "b", label: "1050 Sets" },
-      { key: "c", label: "800 Sets" },
-      { key: "d", label: "400 Sets" },
-    ],
-    correct: "b", // ⚠️ verifica el resaltado de la diapositiva
-  },
-  {
     id: 20, type: "single", modulo: MOD4,
     text: "¿Cuál es el cumplimiento al cliente en AGP?",
     options: [
@@ -372,20 +366,15 @@ const QUESTIONS_BASE: Question[] = [
 
   /* ═════════ MÓDULO 6 — Conceptos Generales ═════════ */
   {
-    id: 23, type: "matrixmulti", modulo: MOD6,
-    text: "¿Cuáles son los tipos de cristales? Seleccione los espesores de cada uno",
-    columns: [
-      { key: "3",  label: "3" }, { key: "4", label: "4" }, { key: "5", label: "5" },
-      { key: "8",  label: "8" }, { key: "10", label: "10" }, { key: "6", label: "6" },
-    ],
+    id: 23, type: "groups", modulo: MOD6,
+    text: "¿Cuáles son los espesores de cada tipo de cristal?",
+    // Mismos espesores que el nivel visual de Conceptos (ESPESORES en nivelvisual4.tsx).
     rows: [
-      // ⚠️⚠️ IMPORTANTE: en la presentación NO están marcados los espesores correctos.
-      // DEBES completar los arreglos "correct" con los espesores reales de cada cristal.
-      { id: "sodalime", label: "Sodalime",  correct: ["3", "4", "5", "6", "8", "10"] }, // ⚠️ COMPLETAR
-      { id: "aluminum", label: "Aluminum",  correct: ["3"] },                            // ⚠️ COMPLETAR
-      { id: "white",    label: "White",     correct: ["4", "5"] },                       // ⚠️ COMPLETAR
-      { id: "grisdark", label: "Gris Dark", correct: ["3", "5"] },                       // ⚠️ COMPLETAR
-      { id: "grislig",  label: "Gris Ligth",correct: ["3"] },                            // ⚠️ COMPLETAR
+      { id: "sodalime", label: "Sodalime",        correct: "3, 4, 5, 6, 8, 9, 10, 12, 15, 19 mm", options: [] },
+      { id: "white",    label: "White",           correct: "6, 8, 10, 12 mm",                     options: [] },
+      { id: "aluminum", label: "Aluminum (Boro)", correct: "5, 6,5, 8, 10 mm",                    options: [] },
+      { id: "grisdark", label: "Gris Dark",       correct: "5, 6, 8 mm",                          options: [] },
+      { id: "grislig",  label: "Gris Light",      correct: "6, 8, 10, 12 mm",                     options: [] },
     ],
   },
   {
@@ -615,7 +604,6 @@ export default function EvaluacionFinalGeneral() {
   const [answersSingle,    setAnswersSingle]    = useState<Record<number, KeyOpt | undefined>>({});
   const [answersMulti,     setAnswersMulti]     = useState<Record<number, KeyOpt[]>>({});
   const [answersMatrix,    setAnswersMatrix]    = useState<Record<number, Record<string, MatrixColumn | undefined>>>({});
-  const [answersMatrixMulti, setAnswersMatrixMulti] = useState<Record<number, Record<string, MatrixColumn[]>>>({});
   const [showResult,       setShowResult]       = useState(false);
   const [score,            setScore]            = useState(0);
   const [showPodio,        setShowPodio]        = useState(false);
@@ -691,7 +679,7 @@ export default function EvaluacionFinalGeneral() {
     }
     const shuffled = QUESTIONS_BASE.map((q) => shuffleQuestion(q));
     setQuestions(shuffled);
-    setAnswersSingle({}); setAnswersMulti({}); setAnswersMatrix({}); setAnswersMatrixMulti({});
+    setAnswersSingle({}); setAnswersMulti({}); setAnswersMatrix({});
     setQIndex(0); setShowIntro(false); setShowGame(true);
     inicioRef.current = Date.now();
   };
@@ -702,13 +690,6 @@ export default function EvaluacionFinalGeneral() {
     setAnswersMulti((p) => { const cur = p[qId] || []; return { ...p, [qId]: cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt] }; });
   const selectMatrix = (qId: number, rowId: string, col: MatrixColumn) =>
     setAnswersMatrix((p) => ({ ...p, [qId]: { ...(p[qId] || {}), [rowId]: col } }));
-  const toggleMatrixMulti = (qId: number, rowId: string, col: MatrixColumn) =>
-    setAnswersMatrixMulti((p) => {
-      const q   = p[qId] || {};
-      const cur = q[rowId] || [];
-      const next = cur.includes(col) ? cur.filter((x) => x !== col) : [...cur, col];
-      return { ...p, [qId]: { ...q, [rowId]: next } };
-    });
 
   /* ── Animación navegación ── */
   const animateChange = (dir: "next" | "prev", onMid: () => void) => {
@@ -737,8 +718,7 @@ export default function EvaluacionFinalGeneral() {
   const isQuestionAnswered = (q: Question): boolean => {
     if (q.type === "single") return !!answersSingle[q.id];
     if (q.type === "multi")  return (answersMulti[q.id] || []).length > 0;
-    if (q.type === "matrix") { const ans = answersMatrix[q.id] || {}; return q.rows.every((r) => !!ans[r.id]); }
-    if (q.type === "matrixmulti") { const ans = answersMatrixMulti[q.id] || {}; return q.rows.every((r) => (ans[r.id] || []).length > 0); }
+    if (q.type === "matrix" || q.type === "groups") { const ans = answersMatrix[q.id] || {}; return q.rows.every((r) => !!ans[r.id]); }
     return false;
   };
 
@@ -747,10 +727,6 @@ export default function EvaluacionFinalGeneral() {
 
   const isMultiCorrect  = (sel: KeyOpt[], cor: KeyOpt[]) => sameSet(sel, cor);
   const isMatrixCorrect = (qId: number, rows: MatrixRow[]) => { const ans = answersMatrix[qId] || {}; return rows.every((r) => ans[r.id] === r.correct); };
-  const isMatrixMultiCorrect = (qId: number, rows: MatrixMultiRow[]) => {
-    const ans = answersMatrixMulti[qId] || {};
-    return rows.every((r) => sameSet(ans[r.id] || [], r.correct));
-  };
 
   /* ── Guardar en BD ── */
   const saveScoreToDB = async (pct: number, mismatches: number) => {
@@ -770,12 +746,40 @@ export default function EvaluacionFinalGeneral() {
     questions.forEach((q) => {
       if (q.type === "single"      && answersSingle[q.id] === q.correct) aciertos++;
       if (q.type === "multi"       && isMultiCorrect(answersMulti[q.id] || [], q.correct)) aciertos++;
-      if (q.type === "matrix"      && isMatrixCorrect(q.id, q.rows)) aciertos++;
-      if (q.type === "matrixmulti" && isMatrixMultiCorrect(q.id, q.rows)) aciertos++;
+      if ((q.type === "matrix" || q.type === "groups") && isMatrixCorrect(q.id, q.rows)) aciertos++;
     });
     const pct = Math.round((aciertos / questions.length) * 100);
     setScore(pct); setShowGame(false); setShowResult(true);
     try { await saveScoreToDB(pct, questions.length - aciertos); } catch (e: any) { Alert.alert("Ups", e?.message || "No se pudo guardar tu puntaje."); }
+    guardarDetalleRespuestas(usuarioKey, NIVEL_KEY, detalleRespuestas());
+  };
+
+  /* ── Detalle para el panel admin: 1 item por pregunta (por fila en las de tabla) ── */
+  const detalleRespuestas = (): DetalleItem[] => {
+    const items: DetalleItem[] = [];
+    const etiqueta = (ops: { key: string; label: string }[], k?: string) => ops.find((o) => o.key === k)?.label ?? "";
+    questions.forEach((q) => {
+      if (q.type === "single") {
+        const r = answersSingle[q.id];
+        items.push({ pregunta: q.text, respuesta: etiqueta(q.options, r), correcta: etiqueta(q.options, q.correct), ok: r === q.correct });
+      } else if (q.type === "multi") {
+        const sel = answersMulti[q.id] || [];
+        items.push({
+          pregunta: q.text,
+          respuesta: q.options.filter((o) => sel.includes(o.key)).map((o) => o.label).join(", "),
+          correcta: q.options.filter((o) => q.correct.includes(o.key)).map((o) => o.label).join(", "),
+          ok: isMultiCorrect(sel, q.correct),
+        });
+      } else {
+        const ans = answersMatrix[q.id] || {};
+        q.rows.forEach((row) => {
+          const r = ans[row.id];
+          const texto = (k?: string) => (q.type === "matrix" ? etiqueta(q.columns, k) : k ?? "");
+          items.push({ pregunta: `${q.text} → ${row.label}`, respuesta: texto(r), correcta: texto(row.correct), ok: r === row.correct });
+        });
+      }
+    });
+    return items;
   };
 
   const handleFinish = () => {
@@ -786,7 +790,7 @@ export default function EvaluacionFinalGeneral() {
 
   /* ── Reset ── */
   const resetAll = () => {
-    setQIndex(0); setAnswersSingle({}); setAnswersMulti({}); setAnswersMatrix({}); setAnswersMatrixMulti({});
+    setQIndex(0); setAnswersSingle({}); setAnswersMulti({}); setAnswersMatrix({});
     setScore(0); setShowResult(false); setShowIncomplete(false); setMissingCount(0);
     setShowPodio(false); setShowIntro(true); setShowGame(false); setPlayers([]); setQuestions([]);
     transOpacity.setValue(1); transX.setValue(0); transScale.setValue(1);
@@ -926,46 +930,29 @@ export default function EvaluacionFinalGeneral() {
     );
   };
 
-  const renderMatrixMulti = (q: MatrixMultiQuestion) => {
-    const matAns = answersMatrixMulti[q.id] || {};
+  const renderGroups = (q: GroupsQuestion) => {
+    const ans = answersMatrix[q.id] || {};
     return (
       <>
         {renderModuloBadge(q)}
         <Text style={st.question}>{q.text}</Text>
         {renderImage(q)}
-        <Text style={st.helperText}>Cada fila puede tener varias opciones seleccionadas</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={true} style={{ marginTop: scaleDP(6), width: "100%" }} contentContainerStyle={{ alignItems: "center", flexGrow: 1, justifyContent: "center" }}>
-          <View>
-            <View style={st.mxHeaderRow}>
-              <View style={{ width: MATRIX_LABEL_W }} />
-              {q.columns.map((col) => (
-                <View key={col.key} style={st.mxColHeader}>
-                  <Text style={st.mxHeaderText}>{col.label}</Text>
-                </View>
-              ))}
+        <View style={st.groupsGrid}>
+          {q.rows.map((row) => (
+            <View key={row.id} style={st.groupCard}>
+              <Text style={st.groupTitle}>{row.label}</Text>
+              {row.options.map((op) => {
+                const sel = ans[row.id] === op;
+                return (
+                  <TouchableOpacity key={op} onPress={() => selectMatrix(q.id, row.id, op)} activeOpacity={0.9}
+                    style={[st.optionRow, st.groupOption, sel && st.optionRowSelected]}>
+                    <Text style={[st.optionLabel, sel && st.optionLabelSelected]}>{op}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
-            {q.rows.map((row, i) => {
-              const selCols = matAns[row.id] || [];
-              return (
-                <View key={row.id} style={[st.mxRow, i % 2 === 0 && st.mxRowAlt]}>
-                  <View style={[st.mxLabelCell, selCols.length > 0 && st.mxLabelAnswered]}>
-                    <Text style={st.mxLabelText}>{row.label}</Text>
-                  </View>
-                  {q.columns.map((col) => {
-                    const sel = selCols.includes(col.key);
-                    return (
-                      <TouchableOpacity key={col.key} style={st.mxOptionCell} activeOpacity={0.75} onPress={() => toggleMatrixMulti(q.id, row.id, col.key)}>
-                        <View style={[st.mxCheckOuter, sel && st.mxCheckOuterSel]}>
-                          {sel && <Text style={st.mxCheckTick}>✓</Text>}
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              );
-            })}
-          </View>
-        </ScrollView>
+          ))}
+        </View>
       </>
     );
   };
@@ -975,7 +962,7 @@ export default function EvaluacionFinalGeneral() {
     if (current.type === "single")      return renderSingle(current);
     if (current.type === "multi")       return renderMulti(current);
     if (current.type === "matrix")      return renderMatrix(current);
-    if (current.type === "matrixmulti") return renderMatrixMulti(current);
+    if (current.type === "groups")      return renderGroups(current);
     return null;
   };
 
@@ -1211,14 +1198,11 @@ const st = StyleSheet.create({
   mxRadioOuterSel:{ borderColor: "#4C92E4", backgroundColor: "#EFF6FF" },
   mxRadioInner:  { width: MATRIX_RADIO_IN, height: MATRIX_RADIO_IN, borderRadius: MATRIX_RADIO_IN / 2, backgroundColor: "#4C92E4" },
 
-  // Checkbox para matriz múltiple (cristales / espesores)
-  mxCheckOuter: {
-    width: scaleDP(20), height: scaleDP(20), borderRadius: scaleDP(5),
-    borderWidth: scaleDP(1.5), borderColor: "#9CA3AF", backgroundColor: "#fff",
-    alignItems: "center", justifyContent: "center",
-  },
-  mxCheckOuterSel: { backgroundColor: "#4C92E4", borderColor: "#4C92E4" },
-  mxCheckTick:     { color: "#fff", fontFamily: "PlusJakartaSans-ExtraBold", fontSize: scaleDP(13), lineHeight: scaleDP(15) },
+  // Pregunta "groups" (espesores por cristal): 3 tarjetas por fila
+  groupsGrid:  { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: scaleDP(10), marginTop: scaleDP(6) },
+  groupCard:   { width: "31%", backgroundColor: "#fff", borderRadius: scaleDP(12), borderWidth: scaleDP(1.5), borderColor: "#BFDBFE", padding: scaleDP(10), gap: scaleDP(6) },
+  groupTitle:  { fontFamily: "PlusJakartaSans-Bold", fontSize: scaleDP(15), color: "#1E40AF", textAlign: "center" },
+  groupOption: { paddingVertical: scaleDP(7), paddingHorizontal: scaleDP(8) },
 
   navRow:         { flexDirection: "row", justifyContent: "center", gap: scaleDP(16), marginTop: scaleDP(18), width: "60%" },
   navBtn:         { flex: 1, paddingVertical: scaleDP(10), borderRadius: scaleDP(12), alignItems: "center" },

@@ -17,6 +17,7 @@ import {
 import { PanGestureHandler, State } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { API_BASE_URL } from "./config";
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 /* ---------- Constantes ---------- */
 const { width } = Dimensions.get("window");
@@ -149,6 +150,21 @@ export default function NivelLectura4() {
   const minusShake   = useRef(new RNAnimated.Value(0)).current;
 
   const slotRects = useRef<Record<number, { x: number; y: number; width: number; height: number }>>({});
+  // Detalle para el panel admin: palabras que puso en cada frase, en cada "Continuar".
+  const intentosRef = useRef<Record<number, string[]>>({});
+  const registrarIntentos = () => {
+    for (const f of frases) {
+      const r = String(colocadas[f.id] ?? "").trim();
+      const arr = (intentosRef.current[f.id] ||= []);
+      if (r && arr[arr.length - 1] !== r) arr.push(r);
+    }
+  };
+  const detalleItems = (): DetalleItem[] =>
+    frases.map((f) => {
+      const arr = intentosRef.current[f.id] || [];
+      const correcta = String(f.respuesta ?? "").trim();
+      return { pregunta: `${f.antes} ___ ${f.despues}`.trim().slice(0, 300), respuesta: arr.join(" → "), correcta, ok: arr[0] === correcta };
+    });
 
   const contentOpacity = useSharedValue(1);
   const contentStyle   = useAnimatedStyle(() => ({ opacity: contentOpacity.value }));
@@ -162,6 +178,7 @@ export default function NivelLectura4() {
   /* ── Guardar resultado en BD ── */
   const saveResultadoLectura = async (puntaje: number, aprobado: boolean, correctas: number, total: number, livesLeft: number) => {
     if (!usuarioKey) return;
+    guardarDetalleRespuestas(usuarioKey, NIVEL_KEY, detalleItems());
     try {
       await fetch(`${API_URL}/api/niveles/lectura/${NIVEL_KEY}/resultado`, {
         method: "POST",
@@ -314,6 +331,7 @@ export default function NivelLectura4() {
 
     setDirtySlots({});
     setFinalizado(true);
+    registrarIntentos();
 
     let correctas = 0;
     for (const f of frases) {

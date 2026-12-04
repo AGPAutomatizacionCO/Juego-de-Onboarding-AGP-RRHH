@@ -413,6 +413,7 @@ interface Pregunta {
   id: number;
   pregunta: string;
   respuesta: string;
+  esperada?: string; // respuesta correcta (se muestra cuando falló)
   correcta: boolean;
 }
 
@@ -941,7 +942,7 @@ export default function AdminPanel() {
           prev.map((isla) =>
             isla.id !== targetIsla
               ? isla
-              : { ...isla, niveles: isla.niveles.map((n) => ({ ...n, porcentaje: map.has(n.id) ? map.get(n.id) : n.porcentaje })) }
+              : { ...isla, niveles: isla.niveles.map((n) => ({ ...n, porcentaje: map.get(n.id) })) } // sin resultado = "--" (no arrastrar el % de otro usuario)
           )
         );
       } catch {}
@@ -971,7 +972,7 @@ export default function AdminPanel() {
       setSelectedUser(`${nombre} - CC ${cedula}`);
       setExpandedNiveles(new Set());
       setDetalleCache(new Map());
-      await cargarPorcentajesUsuario(usuarioKey, selectedIslaPanel?.id);
+      if (selectedIslaPanel) await cargarPorcentajesUsuario(usuarioKey, selectedIslaPanel.id);
     } catch (e: any) {
       setSelectedUserObj(null);
       setSelectedUser(null);
@@ -1330,11 +1331,39 @@ export default function AdminPanel() {
 
   /* ===== VISTA PANEL ===== */
 
+  // Buscador de CC compartido (lista de islas y vista de isla); el usuario se mantiene al navegar.
+  const buscadorCC = (
+    <>
+      <View style={styles.searchRow}>
+        <Text style={styles.ccLabel}>CC:</Text>
+        <TextInput
+          style={styles.ccInput}
+          placeholder="Numero de cedula"
+          placeholderTextColor="#9CA3AF"
+          value={searchCC}
+          onChangeText={setSearchCC}
+          onSubmitEditing={buscarUsuarioPorCC}
+          returnKeyType="search"
+          keyboardType="numeric"
+        />
+        <TouchableOpacity style={styles.searchBtn} onPress={buscarUsuarioPorCC}>
+          <Text style={styles.searchBtnText}>Buscar</Text>
+        </TouchableOpacity>
+      </View>
+      {selectedUser && (
+        <View style={styles.userFoundBanner}>
+          <Text style={styles.userFoundText}>{selectedUser}</Text>
+        </View>
+      )}
+    </>
+  );
+
   const renderPanel = () => {
     if (!selectedIslaPanel) {
       return (
         <View style={styles.box}>
           <Text style={styles.title}>Islas - Panel de resultados</Text>
+          {buscadorCC}
           <ScrollView style={{ marginTop: sp(8) }}>
             {loadingIslas ? (
               <Text style={styles.loadingText}>Cargando islas...</Text>
@@ -1344,13 +1373,12 @@ export default function AdminPanel() {
                   key={isla.id}
                   style={styles.islaRow}
                   onPress={() => {
+                    // El usuario buscado se mantiene entre islas: solo se cargan sus % de esta isla.
                     setSelectedIslaPanel(isla);
                     setSelectedNivelPanel(null);
-                    setSearchCC("");
-                    setSelectedUser(null);
-                    setSelectedUserObj(null);
                     setExpandedNiveles(new Set());
                     setDetalleCache(new Map());
+                    if (selectedUserObj) cargarPorcentajesUsuario(selectedUserObj.usuarioKey, isla.id);
                   }}
                 >
                   <Text style={styles.islaRowText}>{isla.nombre}</Text>
@@ -1376,34 +1404,14 @@ export default function AdminPanel() {
       <View style={styles.box}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => { setSelectedIslaPanel(null); setExpandedNiveles(new Set()); setDetalleCache(new Map()); setSelectedUser(null); setSelectedUserObj(null); }}
+          onPress={() => { setSelectedIslaPanel(null); setExpandedNiveles(new Set()); setDetalleCache(new Map()); }}
         >
           <Text style={styles.backText}>Volver</Text>
         </TouchableOpacity>
 
         <Text style={styles.title}>{isla?.nombre}</Text>
 
-        {/* Buscador de CC */}
-        <View style={styles.searchRow}>
-          <Text style={styles.ccLabel}>CC:</Text>
-          <TextInput
-            style={styles.ccInput}
-            placeholder="Numero de cedula"
-            placeholderTextColor="#9CA3AF"
-            value={searchCC}
-            onChangeText={setSearchCC}
-            keyboardType="numeric"
-          />
-          <TouchableOpacity style={styles.searchBtn} onPress={buscarUsuarioPorCC}>
-            <Text style={styles.searchBtnText}>Buscar</Text>
-          </TouchableOpacity>
-        </View>
-
-        {selectedUser && (
-          <View style={styles.userFoundBanner}>
-            <Text style={styles.userFoundText}>{selectedUser}</Text>
-          </View>
-        )}
+        {buscadorCC}
 
         {/* Lista de niveles con expand inline */}
         <ScrollView style={{ marginTop: sp(8), flex: 1 }} contentContainerStyle={{ paddingBottom: sp(20) }}>
@@ -1502,6 +1510,9 @@ export default function AdminPanel() {
                                 <View style={{ flex: 1 }}>
                                   <Text style={styles.expandedPreguntaQ}>{p.id}. {p.pregunta || "--"}</Text>
                                   <Text style={styles.expandedPreguntaA}>Resp: {p.respuesta || "--"}</Text>
+                                  {!p.correcta && !!p.esperada && (
+                                    <Text style={[styles.expandedPreguntaA, { color: "#16A34A" }]}>Correcta: {p.esperada}</Text>
+                                  )}
                                 </View>
                                 <Text style={[styles.expandedCheckIcon, { color: p.correcta ? "#16A34A" : "#DC2626" }]}>
                                   {p.correcta ? "OK" : "X"}

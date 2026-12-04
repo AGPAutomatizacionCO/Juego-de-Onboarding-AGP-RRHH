@@ -12,6 +12,7 @@ import {
 import { scaleDP } from "./scale";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE_URL } from "./config";
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 /* =========================================================
    CONFIG
@@ -126,6 +127,21 @@ export default function NivelLecturaOF() {
   const [feedback,   setFeedback]   = useState<EstadoFeedback>({});
   const [lives,      setLives]      = useState(MAX_LIVES);
 
+  // Detalle para el panel admin: opción elegida en cada definición, en cada "Validar".
+  const intentosRef = useRef<Record<number, string[]>>({});
+  const registrarIntentos = () => {
+    preguntas.forEach((p) => {
+      const r = String(respuestas[p.id] ?? "");
+      const a = (intentosRef.current[p.id] ||= []);
+      if (r && a[a.length - 1] !== r) a.push(r);
+    });
+  };
+  const detalleItems = (): DetalleItem[] =>
+    preguntas.map((p) => {
+      const a = intentosRef.current[p.id] || [];
+      return { pregunta: p.texto.slice(0, 300), respuesta: a.join(" → "), correcta: p.respuesta, ok: a[0] === p.respuesta };
+    });
+
   // ── Animaciones de vidas (del código guía) ──
   const heartScale   = useRef(new Animated.Value(1)).current;
   const minusScale   = useRef(new Animated.Value(0.6)).current;
@@ -227,6 +243,7 @@ export default function NivelLecturaOF() {
   const validar = () => {
     if (!completas || lives <= 0) return;
 
+    registrarIntentos();
     let mal = 0;
     const nuevo: EstadoFeedback = {};
 
@@ -273,6 +290,7 @@ export default function NivelLecturaOF() {
         [`u:${uk}:isla${ISLA_KEY}_nivel33_recordemos_unlocked`,     "true"],
       ]);
 
+      guardarDetalleRespuestas(uk, NIVEL_KEY, detalleItems());
       await fetch(`${API_URL}/api/niveles/lectura/${NIVEL_KEY}/resultado`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

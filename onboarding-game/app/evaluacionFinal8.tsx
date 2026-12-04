@@ -14,6 +14,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { scaleDP } from "./scale";
 import { API_BASE_URL, MIN_PASS_SCORE } from "./config";   // 70 %: misma regla que el panel admin
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 const fondo = require("../assets/FONDOREG.png");
 const RUTA_VOLVER = "/LecturaOF"; // ⚠️ ajusta al nombre real de tu archivo del mapa
@@ -58,6 +59,8 @@ function shuffleQuestion(q: Question): Question {
 
 /* =========================================================
    PREGUNTAS — Evaluación Final Lectura de Orden de Fabricación
+   OF 11416871 · Land Rover Range Rover Vogue 4D UT · Parabrisas
+   (respuestas confirmadas con CT el 2026-12-04)
    (25 preguntas; las opciones se muestran en orden aleatorio
     en cada intento gracias al shuffle)
 ========================================================= */
@@ -66,11 +69,11 @@ const QUESTIONS_BASE: Question[] = [
     id: 1, type: "single",
     text: "¿Cuál es el número de la Orden de Fabricación?",
     options: [
-      { key: "a", label: "10525980" },
-      { key: "b", label: "10525090" },
-      { key: "c", label: "10525900" },
+      { key: "a", label: "11416871" },
+      { key: "b", label: "11416817" },
+      { key: "c", label: "11461871" },
     ],
-    correct: "b",
+    correct: "a",
   },
   {
     id: 2, type: "single",
@@ -81,18 +84,18 @@ const QUESTIONS_BASE: Question[] = [
       { key: "c", label: "6" },
       { key: "d", label: "7" },
     ],
-    correct: "c",
+    correct: "b",
   },
   {
     id: 3, type: "single",
     text: "¿Cuáles son los espesores de los lites?",
     options: [
-      { key: "a", label: "6-6-5-3-5-6 mm" },
-      { key: "b", label: "6-6-6-3-5-6 mm" },
-      { key: "c", label: "5-5-5-3-5-6 mm" },
-      { key: "d", label: "6-5-6-3-6-5 mm" },
+      { key: "a", label: "6-8-4-5-6 mm" },
+      { key: "b", label: "6-4-8-5-6 mm" },
+      { key: "c", label: "6-8-5-4-6 mm" },
+      { key: "d", label: "8-6-4-5-6 mm" },
     ],
-    correct: "b",
+    correct: "a",
   },
   {
     id: 4, type: "single",
@@ -102,27 +105,27 @@ const QUESTIONS_BASE: Question[] = [
       { key: "b", label: "Cristal White y Sodalime" },
       { key: "c", label: "Cristal Incoloro y Alluminum" },
     ],
-    correct: "a",
+    correct: "b",
   },
   {
     id: 5, type: "single",
     text: "¿Para qué vehículo es la pieza?",
     options: [
-      { key: "a", label: "Toyota Hilux 2010" },
-      { key: "b", label: "Toyota Prado 4D Utility 2010" },
-      { key: "c", label: "Toyota Prado 2D Utility 2010" },
+      { key: "a", label: "Land Rover Range Rover Vogue 4D UT" },
+      { key: "b", label: "Land Rover Range Rover Sport 4D UT" },
+      { key: "c", label: "Land Rover Defender 4D UT" },
     ],
-    correct: "b",
+    correct: "a",
   },
   {
     id: 6, type: "single",
     text: "¿Qué pieza corresponde?",
     options: [
-      { key: "a", label: "Lateral Extendido" },
+      { key: "a", label: "Parabrisas" },
       { key: "b", label: "Posterior" },
-      { key: "c", label: "Cabina delantera Izquierda" },
+      { key: "c", label: "Lateral Delantero Izquierdo" },
     ],
-    correct: "b",
+    correct: "a",
   },
   {
     id: 7, type: "single",
@@ -152,7 +155,7 @@ const QUESTIONS_BASE: Question[] = [
       { key: "a", label: "SI" },
       { key: "b", label: "NO" },
     ],
-    correct: "a",
+    correct: "b",
   },
   {
     id: 10, type: "single",
@@ -172,7 +175,7 @@ const QUESTIONS_BASE: Question[] = [
       { key: "b", label: "4" },
       { key: "c", label: "6" },
     ],
-    correct: "c",
+    correct: "a",
   },
   {
     id: 12, type: "single",
@@ -192,15 +195,15 @@ const QUESTIONS_BASE: Question[] = [
       { key: "c", label: "4" },
       { key: "d", label: "5" },
     ],
-    correct: "b",
+    correct: "d",
   },
   {
     id: 14, type: "single",
     text: "¿Cuál es el código del logo?",
     options: [
-      { key: "a", label: "817" },
-      { key: "b", label: "807" },
-      { key: "c", label: "718" },
+      { key: "a", label: "1194" },
+      { key: "b", label: "1149" },
+      { key: "c", label: "1914" },
     ],
     correct: "a",
   },
@@ -220,10 +223,10 @@ const QUESTIONS_BASE: Question[] = [
     text: "¿Qué le da el color a la pieza?",
     options: [
       { key: "a", label: "El cristal únicamente" },
-      { key: "b", label: "El PVB" },
+      { key: "b", label: "El plástico únicamente" },
       { key: "c", label: "Los plásticos y el tipo de lite" },
     ],
-    correct: "a",
+    correct: "b",
   },
   {
     id: 17, type: "single",
@@ -240,11 +243,11 @@ const QUESTIONS_BASE: Question[] = [
     id: 18, type: "single",
     text: "¿Cuáles son las medidas de las cuerdas?",
     options: [
-      { key: "a", label: "Horizontal 1237 - Vertical 569" },
-      { key: "b", label: "Horizontal 1323 - Vertical 564" },
-      { key: "c", label: "Horizontal 1232 - Vertical 596" },
+      { key: "a", label: "Horizontal 1713 - Vertical 1050" },
+      { key: "b", label: "Horizontal 1050 - Vertical 1713" },
+      { key: "c", label: "Horizontal 1731 - Vertical 1005" },
     ],
-    correct: "b",
+    correct: "a",
   },
   {
     id: 19, type: "single",
@@ -264,18 +267,18 @@ const QUESTIONS_BASE: Question[] = [
       { key: "c", label: "Bomba B 12.00" },
       { key: "d", label: "Bomba C 12.00" },
     ],
-    correct: "c",
+    correct: "b",
   },
   {
     id: 21, type: "single",
     text: "¿Cuál es la tolerancia de aceptación de la bomba?",
     options: [
-      { key: "a", label: "±1 mm" },
-      { key: "b", label: "±3 mm" },
+      { key: "a", label: "+2 / -1 mm" },
+      { key: "b", label: "±1 mm" },
       { key: "c", label: "±2 mm" },
-      { key: "d", label: "±5 mm" },
+      { key: "d", label: "±3 mm" },
     ],
-    correct: "c",
+    correct: "a",
   },
   {
     id: 22, type: "single",
@@ -284,7 +287,7 @@ const QUESTIONS_BASE: Question[] = [
       { key: "a", label: "SI" },
       { key: "b", label: "NO" },
     ],
-    correct: "a",
+    correct: "b",
   },
   {
     id: 23, type: "single",
@@ -295,7 +298,7 @@ const QUESTIONS_BASE: Question[] = [
       { key: "c", label: "Malla y Vitrojet" },
       { key: "d", label: "No lleva pintura" },
     ],
-    correct: "c",
+    correct: "a",
   },
   {
     id: 24, type: "single",
@@ -305,7 +308,7 @@ const QUESTIONS_BASE: Question[] = [
       { key: "b", label: "Molde Plano" },
       { key: "c", label: "Molde Anillo" },
     ],
-    correct: "a",
+    correct: "c",
   },
   {
     id: 25, type: "single",
@@ -473,6 +476,34 @@ export default function NivelEvaluacionFinalLecturaOF() {
     const pct = Math.round((aciertos / questions.length) * 100);
     setScore(pct); setShowResult(true);
     try { await saveScoreToDB(pct, questions.length - aciertos); } catch (e: any) { Alert.alert("Ups", e?.message || "No se pudo guardar tu puntaje."); }
+    guardarDetalleRespuestas(usuarioKey, NIVEL_KEY, detalleRespuestas());
+  };
+
+  /* ── Detalle para el panel admin: 1 item por pregunta (por fila en las de tabla) ── */
+  const detalleRespuestas = (): DetalleItem[] => {
+    const items: DetalleItem[] = [];
+    const etiqueta = (ops: { key: string; label: string }[], k?: string) => ops.find((o) => o.key === k)?.label ?? "";
+    questions.forEach((q) => {
+      if (q.type === "single") {
+        const r = answersSingle[q.id];
+        items.push({ pregunta: q.text, respuesta: etiqueta(q.options, r), correcta: etiqueta(q.options, q.correct), ok: r === q.correct });
+      } else if (q.type === "multi") {
+        const sel = answersMulti[q.id] || [];
+        items.push({
+          pregunta: q.text,
+          respuesta: q.options.filter((o) => sel.includes(o.key)).map((o) => o.label).join(", "),
+          correcta: q.options.filter((o) => q.correct.includes(o.key)).map((o) => o.label).join(", "),
+          ok: isMultiCorrect(sel, q.correct),
+        });
+      } else {
+        const ans = answersMatrix[q.id] || {};
+        q.rows.forEach((row) => {
+          const r = ans[row.id];
+          items.push({ pregunta: `${q.text} → ${row.label}`, respuesta: etiqueta(q.columns, r), correcta: etiqueta(q.columns, row.correct), ok: r === row.correct });
+        });
+      }
+    });
+    return items;
   };
 
   const handleFinish = () => {

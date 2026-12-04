@@ -3,6 +3,7 @@ const { obtenerPreguntasEvaluacion } = require("../../models/niveles/evaluacionF
 const { incrementarIntento } = require("../../models/intentos.model");
 const { APROBADO_MIN } = require("../../config/aprobado");
 const { valorColumna, existeColumna } = require("../../models/columnasNivel");
+const { borrarDetalle } = require("./detalle.controller");
 
 const TABLA_RESULTADOS = "dbo.Onboarding_Resultados_Nivel";
 const TABLA_USUARIOS = "dbo.Onboarding_Usuarios_NEW";
@@ -265,6 +266,7 @@ exports.consumirReintento = async function consumirReintento(req, res) {
         WHERE USUARIO_KEY = @usuarioKey
           AND NIVELES_KEY = @nivelKey
       `);
+    await borrarDetalle(pool, uk, nk);
 
     return res.json({ success: true });
   } catch (e) {

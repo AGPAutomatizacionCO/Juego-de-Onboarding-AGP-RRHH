@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { API_BASE_URL } from "./config";
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 /* =========================================================
    CONFIG
@@ -190,6 +191,15 @@ export default function NivelLecturaCalidad() {
 
   const [selected, setSelected] = useState<Record<number, OpcionKey | null>>({});
   const [locked,   setLocked]   = useState<Record<number, boolean>>({});
+  // Detalle para el panel admin: opciones tocadas en cada ejercicio, en orden.
+  const intentosRef = useRef<Record<number, string[]>>({});
+  const etiqueta = (ej: Ejercicio, k: OpcionKey) => ej.opciones.find((o) => o.key === k)?.label ?? k;
+  const detalleItems = (): DetalleItem[] =>
+    SUBMODULOS.flat().map((ej) => {
+      const a = intentosRef.current[ej.id] || [];
+      const correcta = etiqueta(ej, ej.correcta);
+      return { pregunta: ej.enunciado, respuesta: a.join(" → "), correcta, ok: a[0] === correcta };
+    });
 
   const [showMinus,   setShowMinus]   = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -276,6 +286,7 @@ export default function NivelLecturaCalidad() {
 
   const handleSelect = (ej: Ejercicio, key: OpcionKey) => {
     if (locked[ej.id]) return;
+    (intentosRef.current[ej.id] ||= []).push(etiqueta(ej, key));
     setSelected(prev => ({ ...prev, [ej.id]: key }));
     if (key === ej.correcta) {
       setLocked(prev => ({ ...prev, [ej.id]: true }));
@@ -318,6 +329,7 @@ export default function NivelLecturaCalidad() {
 
   const saveProgreso = async (score: number, livesLeft: number, mismatches: number) => {
     if (!usuarioKey) return;
+    guardarDetalleRespuestas(usuarioKey, NIVEL_KEY, detalleItems());
     try {
       await AsyncStorage.multiSet([
         [`u:${usuarioKey}:isla${ISLA_KEY}_nivel${NIVEL_KEY}_lectura_done`,     "true"],

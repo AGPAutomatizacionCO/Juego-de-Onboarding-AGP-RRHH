@@ -1,6 +1,7 @@
 const sql = require("mssql");
 const { getPool } = require("../config/db");
 const { findAdminByUser } = require("../models/admin.model");
+const { leerDetalle } = require("./niveles/detalle.controller");
 
 // funciones utiles que se usan en varios lados
 const toInt = (v, def = null) => {
@@ -755,30 +756,14 @@ exports.getResultadosDetalle = async (req, res) => {
       return res.status(500).json({ success: false, message: "Sin conexión a la base de datos" });
     }
 
-    const detQ = await pool
-      .request()
-      .input("usuarioKey", sql.Int, usuarioKey)
-      .input("nivelKey", sql.Int, nivelKey)
-      .query(`
-        SELECT
-          RESPUESTA_PREGUNTA,
-          RESPUESTA_USUARIO
-        FROM dbo.Onboarding_Respuestas
-        WHERE USUARIO_KEY = @usuarioKey
-          AND NIVELES_KEY = @nivelKey
-        ORDER BY RESPUESTA_KEY ASC
-      `);
-
-    const data = (detQ.recordset || []).map((r, idx) => {
-      const correcta = normStr(r.RESPUESTA_USUARIO) === normStr(r.RESPUESTA_PREGUNTA);
-
-      return {
-        id: idx + 1,
-        pregunta: String(r.RESPUESTA_PREGUNTA ?? ""),
-        respuesta: String(r.RESPUESTA_USUARIO ?? ""),
-        correcta,
-      };
-    });
+    // Detalle por pregunta que guarda cada nivel al terminar (POST /api/niveles/detalle).
+    const data = (await leerDetalle(pool, usuarioKey, nivelKey)).map((it, idx) => ({
+      id: idx + 1,
+      pregunta: String(it?.pregunta ?? ""),
+      respuesta: String(it?.respuesta ?? ""),
+      esperada: String(it?.correcta ?? ""),
+      correcta: it?.ok === true,
+    }));
 
     const puntQ = await pool
       .request()

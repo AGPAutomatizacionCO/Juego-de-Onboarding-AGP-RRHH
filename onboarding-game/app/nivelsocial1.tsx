@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { scaleDP } from "./scale";
 import { API_BASE_URL, MIN_PASS_SCORE } from "./config";   // 70 %: misma regla que el panel admin
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 const fondo = require("../assets/FONDOREG.png");
 
@@ -128,6 +129,14 @@ export default function NivelSocial1() {
   const [showGameOver,     setShowGameOver]     = useState(false);
   const [showSuccess,      setShowSuccess]      = useState(false);
   const [score,            setScore]            = useState<number | null>(null);
+
+  // Detalle para el panel admin: opciones elegidas por pregunta, en orden.
+  const intentosRef = useRef<Record<string, string[]>>({});
+  const detalle = (): DetalleItem[] => questions.map((q) => {
+    const intentos = intentosRef.current[q.id] ?? [];
+    const correcta = q.options.find((o) => o.correct)?.text ?? "";
+    return { pregunta: q.phrase.slice(0, 200), respuesta: intentos.join(" → "), correcta, ok: intentos[0] === correcta };
+  });
 
   const heartScale   = useRef(new Animated.Value(1)).current;
   const minusScale   = useRef(new Animated.Value(0.6)).current;
@@ -269,6 +278,7 @@ export default function NivelSocial1() {
       const j = await safeJson(res);
       console.log("📦 Respuesta guardar social:", JSON.stringify(j));
       if (!res.ok || !j?.success) throw new Error(j?.message || `Error HTTP ${res.status}`);
+      guardarDetalleRespuestas(uk, NIVEL_KEY_SOCIAL, detalle());
       setProgresoGuardado(true);
       setYaCompletado(true);
       setScoreGuardado(scorePct);
@@ -290,6 +300,8 @@ export default function NivelSocial1() {
   const handleNext = async () => {
     if (selectedIndex === null) return;
     const selectedOption = currentQuestion.options[selectedIndex];
+    const previos = intentosRef.current[currentQuestion.id] ?? [];
+    intentosRef.current[currentQuestion.id] = [...previos, selectedOption.text];
 
     if (!selectedOption.correct) {
       const qid = currentQuestion.id;
@@ -329,6 +341,7 @@ export default function NivelSocial1() {
   };
 
   const resetAll = () => {
+    intentosRef.current = {};
     setCurrentIndex(0);
     setSelectedIndex(null);
     setLives(MAX_LIVES);

@@ -22,6 +22,8 @@ SELECT 'ANTES' AS momento,
   (SELECT COUNT(*) FROM dbo.Onboarding_Respuestas)       AS respuestas;
 
 -- Hijas primero, usuarios al final.
+IF OBJECT_ID('dbo.Onboarding_Detalle_Respuestas') IS NOT NULL
+  DELETE FROM dbo.Onboarding_Detalle_Respuestas;   -- detalle por pregunta (2026-12-04)
 DELETE FROM dbo.Onboarding_Respuestas;
 DELETE FROM dbo.Onboarding_Intentos_Nivel;
 DELETE FROM dbo.Onboarding_Resultados_Nivel;

@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE_URL } from "./config";
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 const { width, height } = Dimensions.get("window");
 
@@ -169,6 +170,14 @@ export default function NivelSaltoVidrios() {
   const calcScore = (usadas: number) =>
     Math.max(70, 100 - Math.round((usadas / TOTAL_VIDAS) * 30));
 
+  // Detalle para el panel admin: opciones elegidas por caso, en orden.
+  const intentosRef = useRef<Record<number, string[]>>({});
+  const detalle = (): DetalleItem[] => casosData.map((c) => {
+    const intentos = intentosRef.current[c.id] ?? [];
+    const correcta = c.opciones[c.correcta];
+    return { pregunta: c.pregunta.slice(0, 200), respuesta: intentos.join(" → "), correcta, ok: intentos[0] === correcta };
+  });
+
   /* ── GUARDAR ── */
   const guardarResultado = async (usadas: number) => {
     try {
@@ -184,6 +193,7 @@ export default function NivelSaltoVidrios() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ usuarioKey: Number(uk), puntaje: score, aprobado: 1, mismatches: usadas, livesLeft: TOTAL_VIDAS - usadas }),
       });
+      guardarDetalleRespuestas(Number(uk), NIVEL_KEY, detalle());
     } catch (e) { console.log(e); }
   };
 
@@ -292,6 +302,8 @@ export default function NivelSaltoVidrios() {
     if (bloqueado) return;
     setBloqueado(true);
     setLetraSeleccionada(letra);
+    const casoResp = casosData[casoActual];
+    intentosRef.current[casoResp.id] = [...(intentosRef.current[casoResp.id] ?? []), casoResp.opciones[letra]];
 
     saltarHacia(letra, () => {
       // Operario está parado sobre el vidrio → pintar color
@@ -378,6 +390,7 @@ export default function NivelSaltoVidrios() {
 
   /* ── REINICIAR ── */
   const reiniciar = () => {
+    intentosRef.current = {};
     setCasosData(casosBase.map(mezclarCaso));
     casoActualRef.current = 0;
     setCasoActual(0);

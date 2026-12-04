@@ -14,6 +14,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { scaleDP } from "./scale";
 import { API_BASE_URL } from "./config";
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 /* =========================================================
    ✅ CONFIG GENERAL
@@ -257,6 +258,19 @@ export default function NivelSocialHSE() {
   });
   const [mostrarResultados, setMostrarResultados] = useState(false);
 
+  // Detalle para el panel admin: número elegido por caso en cada "Validar" (sin repetir si no cambió).
+  const intentosRef = useRef<Record<number, string[]>>({});
+  const textoSolucion = (n: string) => SOLUCIONES[Number(n) - 1] ?? n;
+  const detalle = (): DetalleItem[] => CASOS.map((c) => {
+    const intentos = intentosRef.current[c.id] ?? [];
+    return {
+      pregunta: `${c.titulo}: ${c.texto}`.slice(0, 200),
+      respuesta: intentos.map(textoSolucion).join(" → "),
+      correcta: textoSolucion(c.respuesta),
+      ok: intentos[0] === c.respuesta,
+    };
+  });
+
   const startGame = () => {
     setShowIntro(false);
     setShowGame(true);
@@ -284,6 +298,11 @@ export default function NivelSocialHSE() {
         que aún no han sido resueltos correctamente.
      ───────────────────────────────────────────────────────── */
   const validar = () => {
+    CASOS.forEach((c) => {
+      const r = respuestasUsuario[c.id];
+      const previos = intentosRef.current[c.id] ?? [];
+      if (r && previos[previos.length - 1] !== r) intentosRef.current[c.id] = [...previos, r];
+    });
     const hayIncorrectas = CASOS.some(
       (caso) => respuestasUsuario[caso.id] !== caso.respuesta
     );
@@ -311,6 +330,7 @@ export default function NivelSocialHSE() {
   };
 
   const resetGame = () => {
+    intentosRef.current = {};
     setRespuestasUsuario({ 1: "", 2: "", 3: "", 4: "", 5: "" });
     setLives(MAX_LIVES);
     setMostrarResultados(false);
@@ -578,6 +598,7 @@ export default function NivelSocialHSE() {
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ usuarioKey, puntaje: finalScore, aprobado, mismatches: MAX_LIVES - lives, livesLeft: lives }),
                     });
+                    guardarDetalleRespuestas(usuarioKey, NIVEL_KEY_API, detalle());
                     await AsyncStorage.multiSet([
                       [`u:${usuarioKey}:isla2_nivel4_social_done`,  "true"],
                       [`u:${usuarioKey}:isla2_nivel4_social_score`, String(finalScore)],

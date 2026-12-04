@@ -14,6 +14,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { scaleDP } from "./scale";
 import { API_BASE_URL, MIN_PASS_SCORE } from "./config";   // 70 %: misma regla que el panel admin
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 const fondo = require("../assets/FONDOREG.png");
 const RUTA_VOLVER = "/Procesos";
@@ -278,6 +279,34 @@ export default function NivelEvaluacionFinalProduccion() {
     const pct = Math.round((aciertos / questions.length) * 100);
     setScore(pct); setShowResult(true);
     try { await saveScoreToDB(pct, questions.length - aciertos); } catch (e: any) { Alert.alert("Ups", e?.message || "No se pudo guardar tu puntaje."); }
+    guardarDetalleRespuestas(usuarioKey, NIVEL_KEY, detalleRespuestas());
+  };
+
+  /* ── Detalle para el panel admin: 1 item por pregunta (por fila en las de tabla) ── */
+  const detalleRespuestas = (): DetalleItem[] => {
+    const items: DetalleItem[] = [];
+    const etiqueta = (ops: { key: string; label: string }[], k?: string) => ops.find((o) => o.key === k)?.label ?? "";
+    questions.forEach((q) => {
+      if (q.type === "single") {
+        const r = answersSingle[q.id];
+        items.push({ pregunta: q.text, respuesta: etiqueta(q.options, r), correcta: etiqueta(q.options, q.correct), ok: r === q.correct });
+      } else if (q.type === "multi") {
+        const sel = answersMulti[q.id] || [];
+        items.push({
+          pregunta: q.text,
+          respuesta: q.options.filter((o) => sel.includes(o.key)).map((o) => o.label).join(", "),
+          correcta: q.options.filter((o) => q.correct.includes(o.key)).map((o) => o.label).join(", "),
+          ok: isMultiCorrect(sel, q.correct),
+        });
+      } else {
+        const ans = answersMatrix[q.id] || {};
+        q.rows.forEach((row) => {
+          const r = ans[row.id];
+          items.push({ pregunta: `${q.text} → ${row.label}`, respuesta: etiqueta(q.columns, r), correcta: etiqueta(q.columns, row.correct), ok: r === row.correct });
+        });
+      }
+    });
+    return items;
   };
 
   const handleFinish = () => {

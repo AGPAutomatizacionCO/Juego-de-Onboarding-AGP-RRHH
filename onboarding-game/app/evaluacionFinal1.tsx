@@ -14,6 +14,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { scaleDP } from "./scale";
 import { API_BASE_URL, MIN_PASS_SCORE } from "./config";   // 70 %: misma regla que el panel admin
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 const fondo = require("../assets/FONDOREG.png");
 
@@ -267,6 +268,11 @@ export default function NivelEvaluacionFinal() {
     setScore(pct); setShowResult(true);
     try { await saveScoreToDB(pct, questions.length - aciertos); }
     catch (e: any) { Alert.alert("Ups", e?.message || "No se pudo guardar tu puntaje."); }
+    // Detalle para el panel admin: 1 item por pregunta
+    guardarDetalleRespuestas(usuarioKey, NIVEL_KEY, questions.map((q): DetalleItem => {
+      const etiqueta = (k?: KeyOpt) => q.options.find((o) => o.key === k)?.label ?? "";
+      return { pregunta: q.text, respuesta: etiqueta(answers[q.id]), correcta: etiqueta(q.correct), ok: answers[q.id] === q.correct };
+    }));
   };
 
   const handleFinish = () => {

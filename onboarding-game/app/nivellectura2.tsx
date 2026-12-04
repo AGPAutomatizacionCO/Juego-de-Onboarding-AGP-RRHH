@@ -14,6 +14,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { scaleDP } from "./scale";
 import { API_BASE_URL } from "./config";
+import { guardarDetalleRespuestas, DetalleItem } from "./reintentoNivel";
 
 /* =========================================================
    ✅ CONFIG GENERAL
@@ -92,6 +93,22 @@ export default function NivelLecturaHSE() {
   const peligroPan   = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const dropRefs     = useRef<Record<number, View | null>>({});
   const dropRectsRef = useRef<Record<number, DropRect>>({});
+
+  // Detalle para el panel admin: respuestas por pregunta/frase, en orden.
+  const intentosRef = useRef<Record<string, string[]>>({});
+  const anotar = (k: string, r: string) => {
+    const a = (intentosRef.current[k] ||= []);
+    if (a[a.length - 1] !== r) a.push(r);
+  };
+  const vf = (b: boolean) => (b ? "Verdadero" : "Falso");
+  const detalleItems = (): DetalleItem[] =>
+    [
+      ...preguntasModulo1.map((p) => ({ k: `m1_${p.id}`, pregunta: p.texto, correcta: vf(p.respuesta) })),
+      ...frasesModulo2.map((f) => ({ k: `m2_${f.id}`, pregunta: f.texto, correcta: String(f.respuesta) })),
+    ].map(({ k, pregunta, correcta }) => {
+      const a = intentosRef.current[k] || [];
+      return { pregunta: pregunta.slice(0, 300), respuesta: a.join(" → "), correcta, ok: a[0] === correcta };
+    });
 
   const [mistakes,     setMistakes]     = useState(0);
   const [lives,        setLives]        = useState<number>(MAX_LIVES);
@@ -209,6 +226,7 @@ export default function NivelLecturaHSE() {
     const pregunta = preguntasModulo1.find((p) => p.id === preguntaId);
     if (!pregunta) return;
     const esCorrecta = valor === pregunta.respuesta;
+    anotar(`m1_${preguntaId}`, vf(valor));
     setRespuestasVF((prev) => ({ ...prev, [preguntaId]: valor }));
     setFeedbackVF((prev)   => ({ ...prev, [preguntaId]: esCorrecta ? "correcto" : "incorrecto" }));
     if (!esCorrecta) { setMistakes((prev) => prev + 1); loseLife(); }
@@ -252,6 +270,7 @@ export default function NivelLecturaHSE() {
     Object.keys(nuevas).forEach((k) => { const id = Number(k); if (nuevas[id] === concepto) nuevas[id] = null; });
     if (yaEstaba && yaEstaba !== concepto) { setMistakes((prev) => prev + 1); loseLife(); }
     nuevas[zona] = concepto;
+    anotar(`m2_${zona}`, concepto);
     setRespuestas(nuevas);
     resetConceptPosition(concepto);
   };
@@ -332,6 +351,7 @@ export default function NivelLecturaHSE() {
       const ukStr      = await AsyncStorage.getItem("USUARIO_KEY");
       const usuarioKey = ukStr ? Number(ukStr) : null;
       if (usuarioKey) {
+        guardarDetalleRespuestas(usuarioKey, NIVEL_KEY_API, detalleItems());
         await fetch(`${API_URL}/api/niveles/lectura/${NIVEL_KEY_API}/resultado`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
